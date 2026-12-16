@@ -1,0 +1,10 @@
+name = "the-final-reel"
+compatibility_date = "2026-01-01"
+pages_build_output_dir = "."
+
+# Bind your Cloudflare D1 database named "the-final-reel-db" as DB
+# (Can also be bound with 2 clicks in Cloudflare Dashboard -> Pages -> Settings -> Bindings)
+# [[d1_databases]]
+# binding = "DB"
+# database_name = "the-final-reel-db"
+# database_id = "YOUR_D1_DATABASE_ID"
