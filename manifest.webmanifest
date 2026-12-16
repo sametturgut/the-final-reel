@@ -1,0 +1,9 @@
+{
+  "name": "The Final Reel — Ultimate Best Picture Survivor",
+  "short_name": "The Final Reel",
+  "description": "All 98 Best Picture winners (1927–2026). Defend 1 masterpiece with a Save Shield and cut 1 film daily until only one legend survives.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#08070b",
+  "theme_color": "#08070b"
+}

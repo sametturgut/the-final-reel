@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>The Final Reel — Ultimate Best Picture Survivor (1927–2026)</title>
+  <meta name="description" content="All 98 Best Picture winners with official theatrical posters. Defend one masterpiece with a Save Shield, cut one film each day, and crown the Ultimate Winner." />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="The Final Reel — 98 Years of Best Picture Survivor" />
+  <meta property="og:description" content="Guard 1 masterpiece. Cut 1 film. Every day at midnight UTC, one Best Picture winner hits the Cutting Room Floor until only one legend survives." />
+  <meta property="og:image" content="/og-image.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="The Final Reel — Ultimate Best Picture Survivor" />
+  <meta name="twitter:description" content="98 Best Picture winners (1927–2026). Guard 1 masterpiece with a Save Shield, cut 1 film daily." />
+  <meta name="twitter:image" content="/og-image.png" />
+  <meta name="theme-color" content="#08070b" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Playfair+Display:ital,wght@0,600;0,700;0,800;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2309080c'/%3E%3Ccircle cx='32' cy='32' r='20' fill='none' stroke='%23e5bf65' stroke-width='4'/%3E%3Ccircle cx='32' cy='32' r='5' fill='%23e5bf65'/%3E%3Ccircle cx='32' cy='18' r='3.2' fill='%23e5bf65'/%3E%3Ccircle cx='32' cy='46' r='3.2' fill='%23e5bf65'/%3E%3Ccircle cx='18' cy='32' r='3.2' fill='%23e5bf65'/%3E%3Ccircle cx='46' cy='32' r='3.2' fill='%23e5bf65'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="theater-glow" aria-hidden="true"></div>
+
+  <!-- Top Cinema Marquee Navigation -->
+  <header class="marquee-nav">
+    <div class="nav-inner">
+      <a href="#top" class="brand" id="brand-home">
+        <span class="brand-emblem" aria-hidden="true">
+          <svg viewBox="0 0 32 32" width="19" height="19" fill="none">
+            <circle cx="16" cy="16" r="12" stroke="currentColor" stroke-width="2.2"/>
+            <circle cx="16" cy="16" r="2.8" fill="currentColor"/>
+            <circle cx="16" cy="8.2" r="2" fill="currentColor"/>
+            <circle cx="16" cy="23.8" r="2" fill="currentColor"/>
+            <circle cx="8.2" cy="16" r="2" fill="currentColor"/>
+            <circle cx="23.8" cy="16" r="2" fill="currentColor"/>
+          </svg>
+        </span>
+        <span class="brand-copy">
+          <span class="brand-name">THE FINAL REEL</span>
+          <span class="brand-edition">98 YEARS OF BEST PICTURE · 1927–2026</span>
+        </span>
+      </a>
+
+      <!-- View Switcher Tabs -->
+      <nav class="nav-tabs" role="tablist" aria-label="Main views">
+        <button class="nav-tab active" data-tab="wall" role="tab" aria-selected="true" type="button">
+          <span>Poster Wall</span>
+          <span id="tab-wall-badge" class="tab-badge mono">98</span>
+        </button>
+        <button class="nav-tab" data-tab="archive" role="tab" aria-selected="false" type="button">
+          <span>Cutting Room</span>
+          <span id="tab-archive-badge" class="tab-badge tab-badge-crimson mono">0</span>
+        </button>
+        <button class="nav-tab" data-tab="backstage" role="tab" aria-selected="false" type="button">
+          <span class="live-dot" aria-hidden="true"></span>
+          <span>Critics' Log</span>
+        </button>
+      </nav>
+
+      <!-- Right Utility Actions (Pure Public User Controls) -->
+      <div class="nav-utils">
+        <div class="countdown-pill" title="Daily elimination reveal at 00:00 UTC">
+          <span class="countdown-dot" aria-hidden="true"></span>
+          <span id="nav-countdown" class="mono">00:00:00</span>
+        </div>
+        <button id="btn-theme" class="util-btn" type="button" aria-label="Toggle gallery theme">☀</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content Shell -->
+  <main id="top" class="page-shell">
+    <!-- Pure Public Hero Stage -->
+    <section class="hero-stage">
+      <div class="hero-grid">
+        <div class="hero-copy">
+          <div class="hero-eyebrow">
+            <span class="eyebrow-pill mono" id="hero-day-pill">ROUND 01 / 97</span>
+            <span class="eyebrow-live">
+              <span class="green-dot" aria-hidden="true"></span>
+              <span>Daily reveal at <strong class="mono">00:00 UTC</strong></span>
+            </span>
+          </div>
+
+          <h1 class="hero-title">
+            98 Best Picture Winners. <em>Only One Legend</em> Survives.
+          </h1>
+          <p class="hero-sub">
+            Defend 1 masterpiece with a <strong>🛡️ Save Shield</strong> and nominate 1 film for the <strong>✂️ Cutting Room</strong> each day. At midnight UTC, the highest <code>Cuts − Shields</code> net score leaves the reel.
+          </p>
+
+          <!-- Progress Filmstrip Meter -->
+          <div class="season-meter">
+            <div class="meter-meta">
+              <span><strong id="meter-alive" class="mono">98</strong> films on the reel</span>
+              <span><strong id="meter-ballots" class="mono">0</strong> ballots &amp; shields today</span>
+            </div>
+            <div class="meter-track" aria-hidden="true">
+              <div id="meter-fill" class="meter-fill" style="width: 2%;"></div>
+            </div>
+          </div>
+
+          <!-- Pure Player Actions Only -->
+          <div class="player-bar">
+            <button id="btn-open-shield-picker" class="btn-gold" type="button">
+              🛡️ Pick Save Shield
+            </button>
+            <button id="btn-open-cut-picker" class="btn-crimson-outline" type="button">
+              ✂️ Pick a Film to Cut
+            </button>
+          </div>
+        </div>
+
+        <!-- Right Spotlight Card: How It Works (Round 1) OR Last Cut + Shield of the Day (Round 2+) -->
+        <aside class="hero-spotlight" id="hero-spotlight"></aside>
+      </div>
+    </section>
+
+    <!-- Grand Finale Face-Off Stage (Automatically lights up when 2 films remain!) -->
+    <section id="finale-stage" class="finale-stage hidden" aria-label="Grand Finale Showdown"></section>
+
+    <!-- ====================================================================
+         VIEW 1: FULL-WIDTH 2:3 OFFICIAL POSTER WALL
+         ==================================================================== -->
+    <section id="view-wall" class="view-panel">
+      <div class="controls-ribbon">
+        <div class="controls-row-top">
+          <div class="search-wrap">
+            <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <circle cx="11" cy="11" r="7" />
+              <line x1="16.65" y1="16.65" x2="21" y2="21" />
+            </svg>
+            <input
+              id="film-search"
+              type="text"
+              autocomplete="off"
+              spellcheck="false"
+              placeholder="Search movie, director, or year... (e.g. Godfather, 1994, Nolan)"
+              aria-label="Search all 98 Best Picture winners"
+            />
+            <button id="search-clear" class="search-clear hidden" type="button" aria-label="Clear search">×</button>
+            <div id="search-dropdown" class="search-dropdown hidden" role="listbox"></div>
+          </div>
+
+          <div class="seg-group" role="group" aria-label="Filter by status">
+            <button class="seg-btn active" data-status="all" type="button" id="seg-all">All (98)</button>
+            <button class="seg-btn" data-status="alive" type="button" id="seg-alive">On Reel (98)</button>
+            <button class="seg-btn" data-status="out" type="button" id="seg-out">Cut (0)</button>
+          </div>
+
+          <div class="sort-size-wrap">
+            <select id="sort-select" class="cinema-select" aria-label="Sort films">
+              <option value="chrono-desc">Newest → Classic (2026–1927)</option>
+              <option value="chrono-asc">Chronological (1927–2026)</option>
+              <option value="oscars-desc">Most Oscars Won 🏆</option>
+              <option value="heat-desc">Most Debated 🔥</option>
+            </select>
+
+            <div class="density-group" role="group" aria-label="Poster size">
+              <button class="density-btn" data-density="compact" type="button" title="Compact Wall">S</button>
+              <button class="density-btn active" data-density="gallery" type="button" title="Gallery Posters">M</button>
+              <button class="density-btn" data-density="showcase" type="button" title="Large Showcase">L</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="decade-strip" id="decade-strip" role="toolbar" aria-label="Filter by decade"></div>
+      </div>
+
+      <div id="poster-wall" class="poster-wall density-gallery"></div>
+    </section>
+
+    <!-- ====================================================================
+         VIEW 2: THE CUTTING ROOM FLOOR + DECADE SURVIVAL STANDINGS
+         ==================================================================== -->
+    <section id="view-archive" class="view-panel hidden">
+      <div class="archive-layout">
+        <div class="archive-side-stack">
+          <div class="archive-panel" id="archive-latest"></div>
+          <div class="archive-panel" id="decade-league"></div>
+        </div>
+        <div class="archive-wall-wrap">
+          <div class="section-head">
+            <h2 class="section-title">The Cutting Room Floor</h2>
+            <span id="archive-count" class="section-meta mono">0 / 97</span>
+          </div>
+          <div id="cutting-room-posters" class="graveyard-posters"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         VIEW 3: CRITICS' LOG (SAVE & CUT TAKES) + RECENT BALLOT PULSE
+         ==================================================================== -->
+    <section id="view-backstage" class="view-panel hidden">
+      <div class="backstage-grid">
+        <div class="backstage-col">
+          <div class="section-head">
+            <div>
+              <h2 class="section-title">Critics' Log (Save &amp; Cut Takes)</h2>
+              <p class="section-sub">Anonymous cinephile defenses and hot takes — leave an optional note with your Save Shield or Cut Ballot to appear here.</p>
+            </div>
+          </div>
+          <div id="comments-wall" class="comments-wall"></div>
+        </div>
+
+        <div class="backstage-col backstage-col-narrow">
+          <div class="section-head">
+            <h2 class="section-title live-title">
+              <span class="live-dot" aria-hidden="true"></span>
+              <span>Recent Theater Pulse</span>
+            </h2>
+            <span class="section-meta">live</span>
+          </div>
+          <ul id="live-stream-list" class="live-stream-list"></ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- Editorial Independent Project Footer -->
+    <footer class="site-footer">
+      <div class="footer-inner">
+        <p class="footer-disclaimer">
+          <strong>The Final Reel</strong> is an independent fan-made cinema archive project and is not affiliated with or endorsed by the Academy of Motion Picture Arts and Sciences (AMPAS) or the Oscar® trademark. Movie posters remain the property of their respective studios and are shown for editorial commentary.
+        </p>
+        <div class="footer-shortcuts mono">
+          <span><kbd>/</kbd> Search</span>
+          <span><kbd>Esc</kbd> Close</span>
+        </div>
+      </div>
+    </footer>
+  </main>
+
+  <!-- Floating Personal Cinema Ballot Dock (Pure Player Experience) -->
+  <div class="ballot-dock" role="region" aria-label="Your daily cinema ballot">
+    <div class="ballot-inner">
+      <div class="ballot-slots-pair">
+        <button type="button" class="ballot-slot ballot-slot-btn" id="dock-save-slot">
+          <div class="ballot-thumb ballot-thumb-gold" id="dock-save-thumb">🛡️</div>
+          <div class="ballot-info">
+            <span class="ballot-kicker ballot-kicker-gold">YOUR SAVE SHIELD</span>
+            <strong id="dock-save-title" class="ballot-val">Guard a film →</strong>
+          </div>
+        </button>
+
+        <span class="ballot-divider" aria-hidden="true"></span>
+
+        <button type="button" class="ballot-slot ballot-slot-btn" id="dock-cut-slot">
+          <div class="ballot-thumb ballot-thumb-empty" id="dock-cut-thumb">✂️</div>
+          <div class="ballot-info">
+            <span class="ballot-kicker ballot-kicker-crimson">YOUR CUT BALLOT</span>
+            <strong id="dock-cut-title" class="ballot-val">Pick a cut →</strong>
+          </div>
+        </button>
+      </div>
+
+      <span class="ballot-divider ballot-divider-desktop" aria-hidden="true"></span>
+
+      <div class="ballot-actions-pair">
+        <span id="dock-status-pill" class="dock-status mono">0/2 Cast</span>
+
+        <button id="dock-share-btn" class="dock-cta" type="button" title="Copy today's ballot card">
+          Share Ballot
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====================================================================
+       MODAL 1: THE SCREENING ROOM (Widescreen Poster + Save Shield vs. Cut)
+       ==================================================================== -->
+  <div id="screening-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="scr-title">
+    <div class="modal-card modal-screening">
+      <div id="scr-ambient" class="scr-ambient" aria-hidden="true"></div>
+      <button id="scr-close" class="modal-close" type="button" aria-label="Close">×</button>
+
+      <div class="scr-grid">
+        <div class="scr-poster-col">
+          <div class="scr-poster-frame" id="scr-poster-frame">
+            <img id="scr-poster-img" src="" alt="" />
+            <div id="scr-cut-stamp" class="poster-cut-stamp hidden">CUT · R1</div>
+          </div>
+        </div>
+
+        <div class="scr-info-col">
+          <div class="scr-meta-top">
+            <span id="scr-ceremony" class="gold-chip mono">#45 AWARDS</span>
+            <span id="scr-year" class="meta-chip mono">1972</span>
+            <span id="scr-genre" class="meta-chip">Crime</span>
+            <span id="scr-oscars" class="gold-chip">🏆 3 Oscars</span>
+          </div>
+
+          <h2 id="scr-title" class="scr-title">The Godfather</h2>
+          <p id="scr-director" class="scr-director">Directed by Francis Ford Coppola</p>
+          <p id="scr-note" class="scr-note"></p>
+
+          <!-- Alive Film Actions -->
+          <div id="scr-alive-panel">
+            <p class="scr-secret-line">
+              ⚖️ Tug-of-War Rule: Save Shields offset elimination pressure; Cut Ballots send a film to the Cutting Room Floor at 00:00 UTC.
+            </p>
+
+            <div id="scr-reason-box" class="reason-box hidden">
+              <label for="scr-reason-input" id="scr-reason-label" class="reason-label">
+                Critic Note (optional — appears in Critics' Log)
+              </label>
+              <div class="reason-field" id="scr-reason-field">
+                <input id="scr-reason-input" type="text" maxlength="120" placeholder="Share a quick cinema take..." />
+                <span id="scr-reason-count" class="mono">0/120</span>
+              </div>
+            </div>
+
+            <div class="scr-actions">
+              <button id="scr-save-btn" class="btn-gold btn-action" type="button">
+                🛡️ Guard with Save Shield
+              </button>
+              <button id="scr-cut-btn" class="btn-crimson btn-action" type="button">
+                ✂️ Send to Cutting Room
+              </button>
+            </div>
+          </div>
+
+          <!-- Eliminated Film Tug-of-War Dossier -->
+          <div id="scr-out-panel" class="hidden">
+            <div class="cut-verdict-panel">
+              <div class="cut-verdict-top">
+                <span id="scr-out-day" class="cut-verdict-round">Cut in Round 1</span>
+                <span id="scr-out-net" class="cut-verdict-score mono">Net -0</span>
+              </div>
+              <div id="scr-tug-bars" class="tug-detail"></div>
+            </div>
+            <div class="scr-out-badge">This film hit the Cutting Room Floor and moved to the Archive.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====================================================================
+       MODAL 2: DUAL-MODE QUICK PICKER (Save Shield OR Cut Ballot)
+       ==================================================================== -->
+  <div id="picker-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="picker-heading">
+    <div class="modal-card modal-guess">
+      <button id="picker-close" class="modal-close" type="button" aria-label="Close">×</button>
+      <div id="picker-kicker" class="envelope-kicker">🛡️ DAILY SAVE SHIELD</div>
+      <h2 id="picker-heading" class="guess-heading">Which Masterpiece Will You Protect Today?</h2>
+      <p id="picker-desc" class="guess-desc">
+        Your Save Shield offsets elimination votes. The most-guarded film earns the "Shield of the Day" spotlight.
+      </p>
+
+      <div class="guess-search-wrap">
+        <input id="picker-input" class="guess-input" type="text" autocomplete="off" placeholder="Search a Best Picture winner..." />
+        <div id="picker-list" class="guess-list"></div>
+      </div>
+
+      <div id="picker-chosen-card" class="guess-chosen hidden"></div>
+
+      <button id="btn-seal-picker" class="btn-gold btn-full" type="button" disabled>
+        🛡️ Activate Save Shield
+      </button>
+    </div>
+  </div>
+
+  <!-- ====================================================================
+       MODAL 3: DAILY ENVELOPE REVEAL CEREMONY (Shown automatically on new round!)
+       ==================================================================== -->
+  <div id="envelope-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="env-headline">
+    <div class="modal-card modal-envelope">
+      <div class="env-top-badge mono" id="env-day-badge">ROUND 01 · ENVELOPE OPENED</div>
+      <p class="env-phrase">"And leaving the reel tonight..."</p>
+
+      <div class="envelope-stage">
+        <div class="envelope-shell" id="envelope-shell">
+          <div class="envelope-poster-slide">
+            <img id="env-poster-img" src="" alt="" />
+            <div class="env-cut-ribbon">CUT</div>
+          </div>
+          <div class="envelope-pocket">
+            <span class="envelope-seal">★</span>
+          </div>
+        </div>
+      </div>
+
+      <h2 id="env-headline" class="env-headline"></h2>
+      <p id="env-subline" class="env-subline"></p>
+
+      <div id="env-shield-winner" class="env-shield-banner"></div>
+      <div id="env-personal" class="env-personal"></div>
+
+      <div class="env-top5-wrap">
+        <div class="env-top5-label">CUT BALLOTS vs. SAVE SHIELDS (TOP 5)</div>
+        <div id="env-top5-list" class="env-top5-list"></div>
+      </div>
+
+      <div id="env-meta" class="env-meta"></div>
+
+      <button id="btn-env-continue" class="btn-gold btn-full" type="button">
+        Continue to Today's Round
+      </button>
+    </div>
+  </div>
+
+  <!-- ====================================================================
+       MODAL 4: ULTIMATE WINNER CORONATION CEREMONY (Round 97 Finale)
+       ==================================================================== -->
+  <div id="champion-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="champ-title">
+    <canvas id="confetti-canvas" class="confetti-canvas" aria-hidden="true"></canvas>
+    <div class="modal-card modal-champion">
+      <button id="champ-close" class="modal-close" type="button" aria-label="Close">×</button>
+      <div class="champ-eyebrow">98 BEST PICTURE WINNERS · 1 LEGEND REMAINS</div>
+
+      <div class="champ-poster-hero">
+        <div class="champ-halo" aria-hidden="true"></div>
+        <img id="champ-poster-img" src="" alt="" />
+        <div class="champ-crown-tag">🏆 ULTIMATE WINNER</div>
+      </div>
+
+      <h2 id="champ-title" class="champ-title"></h2>
+      <p id="champ-meta" class="champ-meta"></p>
+      <p id="champ-note" class="champ-note"></p>
+
+      <div id="champ-final2" class="champ-box"></div>
+
+      <div class="champ-actions">
+        <button id="btn-copy-share" class="btn-gold btn-full" type="button">
+          Share Final Result (Copy)
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
