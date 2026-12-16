@@ -2559,11 +2559,27 @@ code {
 
 @media (max-width: 720px) {
   body {
-    padding-bottom: 142px;
+    padding-bottom: 84px;
   }
 
-  .page-shell {
-    padding: 12px 12px 0;
+  .nav-inner {
+    padding: 7px 12px 8px;
+    gap: 6px;
+  }
+
+  .brand {
+    gap: 7px;
+  }
+
+  .brand-emblem {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+  }
+
+  .brand-emblem svg {
+    width: 15px;
+    height: 15px;
   }
 
   .brand-edition {
@@ -2571,41 +2587,224 @@ code {
   }
 
   .brand-name {
-    font-size: 17px;
+    font-size: 14.5px;
+    letter-spacing: 0.04em;
+  }
+
+  .nav-utils {
+    gap: 5px;
+    flex-shrink: 0;
+  }
+
+  .countdown-pill {
+    padding: 4px 8px;
+    gap: 5px;
+    font-size: 11px;
+  }
+
+  .countdown-dot,
+  .live-dot {
+    width: 6px;
+    height: 6px;
+  }
+
+  .util-btn {
+    height: 29px;
+    min-width: 29px;
+    padding: 0 7px;
+    border-radius: 8px;
+    font-size: 12px;
+  }
+
+  .nav-tabs {
+    padding: 3px;
+    gap: 2px;
+  }
+
+  .nav-tab {
+    padding: 6px 4px;
+    font-size: 11px;
+    gap: 4px;
+  }
+
+  .tab-badge {
+    font-size: 10px;
+    padding: 1px 5px;
+  }
+
+  .page-shell {
+    padding: 10px 11px 0;
   }
 
   .hero-stage {
-    padding: 14px 14px;
+    padding: 13px 13px;
+    border-radius: 16px;
+    margin-bottom: 10px;
+  }
+
+  .hero-grid {
+    gap: 10px;
+  }
+
+  .hero-eyebrow {
+    gap: 6px;
+    margin-bottom: 6px;
+  }
+
+  .eyebrow-pill {
+    padding: 3px 8px;
+    font-size: 10px;
+  }
+
+  .eyebrow-live {
+    font-size: 11.5px;
   }
 
   .hero-title {
-    font-size: 24px;
+    font-size: 21px;
+    line-height: 1.13;
+    margin-bottom: 6px;
+  }
+
+  .hero-sub {
+    font-size: 12.5px;
+    line-height: 1.42;
+    margin-bottom: 10px;
+  }
+
+  .season-meter {
+    margin-bottom: 10px;
+  }
+
+  .meter-meta {
+    font-size: 11.5px;
+  }
+
+  .hero-spotlight:has(.howto-card) {
+    display: none;
   }
 
   .player-bar {
     display: grid;
     grid-template-columns: 1fr 1fr;
+    gap: 8px;
     width: 100%;
   }
 
   .player-bar .btn-gold,
   .player-bar .btn-crimson-outline {
-    padding: 10px 10px;
+    padding: 9px 8px;
+    font-size: 12px;
+    border-radius: 10px;
+    gap: 5px;
+  }
+
+  .controls-ribbon {
+    padding: 8px 10px;
+    border-radius: 14px;
+    margin-bottom: 11px;
+    gap: 7px;
+  }
+
+  .controls-row-top {
+    gap: 7px;
+  }
+
+  .search-wrap {
+    min-width: 100%;
+    height: 36px;
+    border-radius: 10px;
+    padding: 0 10px;
+  }
+
+  #film-search {
     font-size: 12.5px;
   }
 
+  .seg-group {
+    flex: 1;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    padding: 2px;
+    border-radius: 9px;
+  }
+
+  .seg-btn {
+    padding: 5px 4px;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+
+  .sort-size-wrap {
+    width: 100%;
+  }
+
+  .cinema-select {
+    width: 100%;
+    max-width: none;
+    height: 34px;
+    padding: 0 10px;
+    font-size: 12px;
+    border-radius: 9px;
+  }
+
+  .density-group {
+    display: none;
+  }
+
+  .decade-strip {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    gap: 5px;
+    padding-bottom: 2px;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .decade-strip::-webkit-scrollbar {
+    display: none;
+  }
+
+  .decade-pill {
+    flex-shrink: 0;
+    padding: 4px 10px;
+    font-size: 11px;
+  }
+
   .poster-wall {
-    grid-template-columns: repeat(auto-fill, minmax(144px, 1fr));
-    gap: 11px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .poster-card {
+    border-radius: 12px;
+  }
+
+  .poster-tag {
+    font-size: 9.5px;
+    padding: 2px 6px;
+  }
+
+  .poster-caption {
+    padding: 8px 9px 9px;
+  }
+
+  .poster-title {
+    font-size: 13.5px;
+  }
+
+  .poster-meta {
+    font-size: 10.5px;
   }
 
   .scr-grid {
     grid-template-columns: 1fr;
-    padding: 18px;
+    padding: 16px;
+    gap: 14px;
   }
 
   .scr-poster-frame {
-    width: 165px;
+    width: 152px;
     margin: 0 auto;
   }
 
@@ -2613,45 +2812,71 @@ code {
     grid-template-columns: 1fr;
   }
 
+  /* Sleek single-row mobile Ballot Dock (~54px height) */
   .ballot-dock {
-    bottom: 10px;
-    width: calc(100vw - 18px);
+    bottom: 8px;
+    width: calc(100vw - 16px);
   }
 
   .ballot-inner {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 8px;
-    padding: 9px 10px;
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 7px;
+    border-radius: 15px;
   }
 
   .ballot-slots-pair {
+    flex: 1;
+    min-width: 0;
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 8px;
+    gap: 6px;
   }
 
   .ballot-slots-pair .ballot-divider,
-  .ballot-divider-desktop {
+  .ballot-divider-desktop,
+  .dock-status,
+  .share-word-long {
     display: none;
   }
 
   .ballot-slot-btn {
     background: var(--bg-elev-2);
     border: 1px solid var(--border);
-    padding: 6px 8px;
+    padding: 5px 6px;
+    gap: 6px;
+    border-radius: 10px;
   }
 
   .ballot-thumb {
-    width: 24px;
-    height: 36px;
-    font-size: 12px;
+    width: 22px;
+    height: 32px;
+    font-size: 11px;
+    border-radius: 5px;
+  }
+
+  .ballot-kicker {
+    font-size: 8px;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .ballot-val {
+    font-size: 11px;
   }
 
   .ballot-actions-pair {
-    display: grid;
-    grid-template-columns: auto 1fr;
-    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  .dock-cta {
+    padding: 9px 11px;
+    font-size: 11.5px;
+    border-radius: 10px;
+    white-space: nowrap;
   }
 }
 
