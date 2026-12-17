@@ -1,4 +1,4 @@
-// Shared Cloudflare Pages Functions helpers: valid film catalog + atomic 00:00 UTC rollover
+// Shared Cloudflare Pages Functions helpers: valid film catalog, auto-migrations & atomic 00:00 UTC rollover
 
 export const ALL_FILM_IDS = [
   'wings','the-broadway-melody','all-quiet-on-the-western-front','cimarron','grand-hotel','cavalcade',
@@ -23,6 +23,8 @@ export const ALL_FILM_IDS = [
 
 export const VALID_FILM_SET = new Set(ALL_FILM_IDS);
 
+let applauseSchemaReady = false;
+
 export function getTodayUtc() {
   return new Date().toISOString().slice(0, 10);
 }
@@ -33,7 +35,36 @@ export async function sha256Hex(input) {
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
+export async function purgeStateEdgeCache(context) {
+  const cache = typeof caches !== 'undefined' && caches.default ? caches.default : null;
+  if (!cache || !context?.request) return;
+  const url = new URL(context.request.url);
+  const cacheKey = new Request(`${url.origin}/api/state?utc=${getTodayUtc()}`, { method: 'GET' });
+  if (typeof context.waitUntil === 'function') {
+    context.waitUntil(cache.delete(cacheKey));
+  } else {
+    await cache.delete(cacheKey);
+  }
+}
+
+export async function ensureApplauseSchema(db) {
+  if (applauseSchemaReady) return;
+  await db.batch([
+    db.prepare(
+      `CREATE TABLE IF NOT EXISTS note_applause (
+         ballot_id INTEGER NOT NULL,
+         voter_hash TEXT NOT NULL,
+         created_at TEXT NOT NULL DEFAULT (datetime('now')),
+         PRIMARY KEY (ballot_id, voter_hash)
+       )`
+    ),
+    db.prepare('CREATE INDEX IF NOT EXISTS idx_applause_ballot ON note_applause (ballot_id)')
+  ]);
+  applauseSchemaReady = true;
+}
+
 export async function ensureSeasonAndRollover(db) {
+  await ensureApplauseSchema(db);
   const todayUtc = getTodayUtc();
 
   let season = await db.prepare('SELECT * FROM seasons ORDER BY id DESC LIMIT 1').first();

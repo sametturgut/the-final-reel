@@ -22,6 +22,18 @@
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Playfair+Display:ital,wght@0,600;0,700;0,800;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2309080c'/%3E%3Ccircle cx='32' cy='32' r='20' fill='none' stroke='%23e5bf65' stroke-width='4'/%3E%3Ccircle cx='32' cy='32' r='5' fill='%23e5bf65'/%3E%3Ccircle cx='32' cy='18' r='3.2' fill='%23e5bf65'/%3E%3Ccircle cx='32' cy='46' r='3.2' fill='%23e5bf65'/%3E%3Ccircle cx='18' cy='32' r='3.2' fill='%23e5bf65'/%3E%3Ccircle cx='46' cy='32' r='3.2' fill='%23e5bf65'/%3E%3C/svg%3E" />
   <link rel="stylesheet" href="./styles.css" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "The Final Reel — Ultimate Best Picture Survivor (1927–2026)",
+    "url": "https://thefinalreel.pages.dev/",
+    "applicationCategory": "GameApplication",
+    "operatingSystem": "All",
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+    "description": "Interactive daily elimination game featuring all 98 Academy Award for Best Picture winners from 1927 to 2026. Guard one masterpiece with a Save Shield and nominate one film for the Cutting Room Floor every day at 00:00 UTC."
+  }
+  </script>
 </head>
 <body>
   <div class="theater-glow" aria-hidden="true"></div>
@@ -68,6 +80,10 @@
           <span class="countdown-dot" aria-hidden="true"></span>
           <span id="nav-countdown" class="mono">00:00:00</span>
         </div>
+        <button id="btn-my-reel" class="util-btn util-btn-reel" type="button" title="My Cinema Record &amp; Daily Streak" aria-label="My Cinema Record">
+          <span id="nav-streak-icon" aria-hidden="true">🎞️</span>
+          <span id="nav-streak-count" class="mono">0</span>
+        </button>
         <button id="btn-theme" class="util-btn" type="button" aria-label="Toggle gallery theme">☀</button>
       </div>
     </div>
@@ -172,6 +188,8 @@
         <div class="decade-strip" id="decade-strip" role="toolbar" aria-label="Filter by decade"></div>
       </div>
 
+      <div id="under-fire-banner" class="under-fire-banner hidden" role="status"></div>
+
       <div id="poster-wall" class="poster-wall density-gallery"></div>
     </section>
 
@@ -203,7 +221,11 @@
           <div class="section-head">
             <div>
               <h2 class="section-title">Critics' Log (Save &amp; Cut Takes)</h2>
-              <p class="section-sub">Anonymous cinephile defenses and hot takes — leave an optional note with your Save Shield or Cut Ballot to appear here.</p>
+              <p class="section-sub">Anonymous cinephile defenses and hot takes — applaud your favorites or leave a note with your daily ballot.</p>
+            </div>
+            <div class="seg-group notes-sort-group" role="group" aria-label="Sort critic notes">
+              <button class="seg-btn active" data-notes-sort="top" type="button">Top 👏</button>
+              <button class="seg-btn" data-notes-sort="new" type="button">Newest</button>
             </div>
           </div>
           <div id="comments-wall" class="comments-wall"></div>
@@ -277,6 +299,11 @@
   <div id="screening-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="scr-title">
     <div class="modal-card modal-screening">
       <div id="scr-ambient" class="scr-ambient" aria-hidden="true"></div>
+      <div class="scr-nav-pair">
+        <button id="scr-prev" class="scr-nav-btn" type="button" aria-label="Previous film" title="Previous film (←)">‹</button>
+        <span id="scr-pos" class="scr-pos mono">1 / 98</span>
+        <button id="scr-next" class="scr-nav-btn" type="button" aria-label="Next film" title="Next film (→)">›</button>
+      </div>
       <button id="scr-close" class="modal-close" type="button" aria-label="Close">×</button>
 
       <div class="scr-grid">
@@ -293,10 +320,15 @@
             <span id="scr-year" class="meta-chip mono">1972</span>
             <span id="scr-genre" class="meta-chip">Crime</span>
             <span id="scr-oscars" class="gold-chip">🏆 3 Oscars</span>
+            <span id="scr-danger-chip" class="danger-chip hidden">🔥 UNDER FIRE</span>
           </div>
 
           <h2 id="scr-title" class="scr-title">The Godfather</h2>
           <p id="scr-director" class="scr-director">Directed by Francis Ford Coppola</p>
+          <div class="scr-ext-links">
+            <a id="scr-trailer-link" class="ext-pill" href="#" target="_blank" rel="noopener noreferrer">▶ Watch Trailer</a>
+            <a id="scr-lbxd-link" class="ext-pill" href="#" target="_blank" rel="noopener noreferrer">Letterboxd ↗</a>
+          </div>
           <p id="scr-note" class="scr-note"></p>
 
           <!-- Alive Film Actions -->
@@ -429,6 +461,67 @@
       <div class="champ-actions">
         <button id="btn-copy-share" class="btn-gold btn-full" type="button">
           Share Final Result (Copy)
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====================================================================
+       MODAL 5: MY CINEMA RECORD & DAILY STREAK ("My Reel")
+       ==================================================================== -->
+  <div id="reel-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="reel-heading">
+    <div class="modal-card modal-reel">
+      <button id="reel-close" class="modal-close" type="button" aria-label="Close">×</button>
+      <div class="envelope-kicker">🎞️ PERSONAL BALLOT RECORD</div>
+      <h2 id="reel-heading" class="guess-heading">My Cinema Record</h2>
+      <p class="guess-desc">Tracked privately on this browser — no account required.</p>
+
+      <div class="reel-stats-grid">
+        <div class="reel-stat-box">
+          <span id="stat-streak" class="reel-stat-num is-gold mono">0</span>
+          <span class="reel-stat-lbl">🔥 Streak</span>
+        </div>
+        <div class="reel-stat-box">
+          <span id="stat-rounds" class="reel-stat-num mono">0</span>
+          <span class="reel-stat-lbl">🗳️ Rounds</span>
+        </div>
+        <div class="reel-stat-box">
+          <span id="stat-shields" class="reel-stat-num is-gold mono">0</span>
+          <span class="reel-stat-lbl">🛡️ Survived</span>
+        </div>
+        <div class="reel-stat-box">
+          <span id="stat-cuts" class="reel-stat-num is-crimson mono">0</span>
+          <span class="reel-stat-lbl">🎯 Cut Hits</span>
+        </div>
+      </div>
+
+      <div class="reel-history-label">YOUR ROUND-BY-ROUND BALLOTS</div>
+      <div id="reel-history-list" class="reel-history-list"></div>
+    </div>
+  </div>
+
+  <!-- ====================================================================
+       MODAL 6: VISUAL BALLOT CARD STUDIO (Canvas 1080×1350 PNG + Share)
+       ==================================================================== -->
+  <div id="share-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="share-heading">
+    <div class="modal-card modal-share">
+      <button id="share-close" class="modal-close" type="button" aria-label="Close">×</button>
+      <div class="envelope-kicker">🎬 SHARE TODAY'S BALLOT</div>
+      <h2 id="share-heading" class="guess-heading">Your Cinema Ballot Card</h2>
+
+      <div class="share-canvas-wrap">
+        <canvas id="share-card-canvas" width="1080" height="1350" class="share-card-canvas"></canvas>
+      </div>
+
+      <div class="share-actions-grid">
+        <button id="btn-share-native" class="btn-gold" type="button">
+          📤 Share Image
+        </button>
+        <button id="btn-share-download" class="btn-ghost" type="button">
+          ⬇ Save PNG
+        </button>
+        <button id="btn-share-copy-text" class="btn-ghost" type="button">
+          📋 Copy Text
         </button>
       </div>
     </div>

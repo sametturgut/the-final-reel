@@ -1,5 +1,5 @@
 // Automatically upgrades relative Open Graph / X (Twitter) social card image URLs
-// to full absolute https://<domain>/og-image.png URLs on whatever Pages or custom domain is used.
+// and injects canonical URL metadata on whatever Pages or custom domain is used.
 
 export async function onRequest(context) {
   const response = await context.next();
@@ -22,7 +22,10 @@ export async function onRequest(context) {
     })
     .on('head', {
       element(el) {
-        el.append(`<meta property="og:url" content="${origin}/" />`, { html: true });
+        el.append(
+          `<meta property="og:url" content="${origin}/" /><link rel="canonical" href="${origin}/" />`,
+          { html: true }
+        );
       }
     })
     .transform(response);

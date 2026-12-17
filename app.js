@@ -57,6 +57,7 @@ let state = {
   round: cached.round || 1,
   roundDate: cached.roundDate || todayUtc,
   cuttingRoom: [],
+  underFireIds: [],
   todayBallots: 0,
   notes: [],
   recentPulse: [],
@@ -65,6 +66,8 @@ let state = {
   todaySave: cached.todaySave || null,
   todayCut: cached.todayCut || null,
   lastSeenRevealRound: cached.lastSeenRevealRound || 0,
+  ballotHistory: Array.isArray(cached.ballotHistory) ? cached.ballotHistory : [],
+  applaudedIds: Array.isArray(cached.applaudedIds) ? cached.applaudedIds : [],
   isLiveBackend: false
 };
 
@@ -73,6 +76,7 @@ let statusFilter = 'all';
 let decadeFilter = 'all';
 let sortMode = 'chrono-desc';
 let densityMode = 'gallery';
+let notesSortMode = 'top';
 let screeningFilmId = null;
 let pickerMode = 'save'; // 'save' | 'cut'
 let pickerCandidateId = null;
@@ -80,6 +84,7 @@ let isSubmitting = false;
 let lastMidnightSyncUtc = null;
 let toastTimer = null;
 let confettiRaf = null;
+const canvasImageCache = new Map();
 
 function isCoarsePointer() {
   return (
@@ -89,10 +94,43 @@ function isCoarsePointer() {
 }
 
 function syncBodyModalLock() {
-  const anyOpen = [els.screeningModal, els.pickerModal, els.envelopeModal, els.championModal].some(
-    (m) => m && !m.classList.contains('hidden')
-  );
+  const anyOpen = [
+    els.screeningModal,
+    els.pickerModal,
+    els.envelopeModal,
+    els.championModal,
+    els.reelModal,
+    els.shareModal
+  ].some((m) => m && !m.classList.contains('hidden'));
   document.body.style.overflow = anyOpen ? 'hidden' : '';
+}
+
+function upsertBallotHistory(roundNum, dateUtc, saveId, cutId) {
+  if (!roundNum || (!saveId && !cutId)) return;
+  const list = Array.isArray(state.ballotHistory) ? [...state.ballotHistory] : [];
+  const idx = list.findIndex((item) => item.round === roundNum);
+  if (idx >= 0) {
+    list[idx] = {
+      round: roundNum,
+      dateUtc: dateUtc || list[idx].dateUtc || getTodayUtcDate(),
+      saveId: saveId || list[idx].saveId || null,
+      cutId: cutId || list[idx].cutId || null
+    };
+  } else {
+    list.push({
+      round: roundNum,
+      dateUtc: dateUtc || getTodayUtcDate(),
+      saveId: saveId || null,
+      cutId: cutId || null
+    });
+  }
+  list.sort((a, b) => a.round - b.round);
+  state.ballotHistory = list.slice(-98);
+}
+
+// Retroactively seed any existing current-round vote into ballotHistory
+if (state.todaySave || state.todayCut) {
+  upsertBallotHistory(state.round, state.roundDate, state.todaySave, state.todayCut);
 }
 
 function fmtNum(n) {
@@ -146,6 +184,8 @@ function persistLocalBallots() {
     todaySave: state.todaySave,
     todayCut: state.todayCut,
     lastSeenRevealRound: state.lastSeenRevealRound,
+    ballotHistory: state.ballotHistory,
+    applaudedIds: state.applaudedIds.slice(-150),
     localNotes: state.notes.filter((n) => n.isUser).slice(0, 10),
     localBallots: state.isLiveBackend ? undefined : state.todayBallots
   });
@@ -165,6 +205,9 @@ const els = {
   navCountdown: document.getElementById('nav-countdown'),
   tabWallBadge: document.getElementById('tab-wall-badge'),
   tabArchiveBadge: document.getElementById('tab-archive-badge'),
+  btnMyReel: document.getElementById('btn-my-reel'),
+  navStreakIcon: document.getElementById('nav-streak-icon'),
+  navStreakCount: document.getElementById('nav-streak-count'),
   btnTheme: document.getElementById('btn-theme'),
 
   heroDayPill: document.getElementById('hero-day-pill'),
@@ -188,6 +231,7 @@ const els = {
   segOut: document.getElementById('seg-out'),
   sortSelect: document.getElementById('sort-select'),
   decadeStrip: document.getElementById('decade-strip'),
+  underFireBanner: document.getElementById('under-fire-banner'),
   posterWall: document.getElementById('poster-wall'),
 
   archiveLatest: document.getElementById('archive-latest'),
@@ -208,6 +252,9 @@ const els = {
 
   screeningModal: document.getElementById('screening-modal'),
   scrAmbient: document.getElementById('scr-ambient'),
+  scrPrev: document.getElementById('scr-prev'),
+  scrNext: document.getElementById('scr-next'),
+  scrPos: document.getElementById('scr-pos'),
   scrClose: document.getElementById('scr-close'),
   scrPosterFrame: document.getElementById('scr-poster-frame'),
   scrPosterImg: document.getElementById('scr-poster-img'),
@@ -216,8 +263,11 @@ const els = {
   scrYear: document.getElementById('scr-year'),
   scrGenre: document.getElementById('scr-genre'),
   scrOscars: document.getElementById('scr-oscars'),
+  scrDangerChip: document.getElementById('scr-danger-chip'),
   scrTitle: document.getElementById('scr-title'),
   scrDirector: document.getElementById('scr-director'),
+  scrTrailerLink: document.getElementById('scr-trailer-link'),
+  scrLbxdLink: document.getElementById('scr-lbxd-link'),
   scrNote: document.getElementById('scr-note'),
   scrAlivePanel: document.getElementById('scr-alive-panel'),
   scrReasonBox: document.getElementById('scr-reason-box'),
@@ -264,6 +314,21 @@ const els = {
   champFinal2: document.getElementById('champ-final2'),
   btnCopyShare: document.getElementById('btn-copy-share'),
 
+  reelModal: document.getElementById('reel-modal'),
+  reelClose: document.getElementById('reel-close'),
+  statStreak: document.getElementById('stat-streak'),
+  statRounds: document.getElementById('stat-rounds'),
+  statShields: document.getElementById('stat-shields'),
+  statCuts: document.getElementById('stat-cuts'),
+  reelHistoryList: document.getElementById('reel-history-list'),
+
+  shareModal: document.getElementById('share-modal'),
+  shareClose: document.getElementById('share-close'),
+  shareCardCanvas: document.getElementById('share-card-canvas'),
+  btnShareNative: document.getElementById('btn-share-native'),
+  btnShareDownload: document.getElementById('btn-share-download'),
+  btnShareCopyText: document.getElementById('btn-share-copy-text'),
+
   toast: document.getElementById('toast')
 };
 
@@ -293,10 +358,14 @@ async function syncLiveState(forceFresh = false) {
     const prevRoundVotes = roundChanged
       ? { round: cachedNow.round, save: cachedNow.todaySave || null, cut: cachedNow.todayCut || null }
       : null;
+    if (prevRoundVotes && (prevRoundVotes.save || prevRoundVotes.cut)) {
+      upsertBallotHistory(prevRoundVotes.round, cachedNow.roundDate, prevRoundVotes.save, prevRoundVotes.cut);
+    }
 
     state.round = data.round;
     state.roundDate = data.roundDate || getTodayUtcDate();
     state.championId = data.championId || null;
+    state.underFireIds = Array.isArray(data.underFireIds) ? data.underFireIds : [];
     state.cuttingRoom = Array.isArray(data.cuttingRoom) ? data.cuttingRoom : [];
 
     // Clear previous round's local ballot markers ONLY when server round number actually advances
@@ -362,6 +431,7 @@ async function submitBallot(stance, filmId, noteText = '') {
         if (res.status === 409 && payload.existingFilmId && FILM_BY_ID.has(payload.existingFilmId)) {
           if (stance === 'save') state.todaySave = payload.existingFilmId;
           else state.todayCut = payload.existingFilmId;
+          upsertBallotHistory(state.round, state.roundDate, state.todaySave, state.todayCut);
           persistLocalBallots();
           renderAll();
         }
@@ -373,6 +443,7 @@ async function submitBallot(stance, filmId, noteText = '') {
     if (stance === 'save') state.todaySave = filmId;
     else state.todayCut = filmId;
 
+    upsertBallotHistory(state.round, state.roundDate, state.todaySave, state.todayCut);
     state.todayBallots += 1;
     const nowTs = Date.now();
 
@@ -382,6 +453,7 @@ async function submitBallot(stance, filmId, noteText = '') {
         stance,
         filmId,
         text: noteText,
+        applause: 0,
         isUser: true,
         createdAt: nowTs
       });
@@ -620,8 +692,44 @@ function getFilteredSortedFilms() {
   return list;
 }
 
+function renderUnderFireBanner() {
+  if (!els.underFireBanner) return;
+  const cutMap = getCutMap();
+  const endangered = (state.underFireIds || [])
+    .filter((id) => !cutMap.has(id) && FILM_BY_ID.has(id))
+    .map((id) => FILM_BY_ID.get(id));
+
+  if (state.championId || endangered.length === 0) {
+    els.underFireBanner.classList.add('hidden');
+    els.underFireBanner.innerHTML = '';
+    return;
+  }
+
+  els.underFireBanner.classList.remove('hidden');
+  els.underFireBanner.innerHTML = `
+    <span class="uf-label">🔥 UNDER FIRE TODAY</span>
+    <span class="uf-sub">Facing heavy cut pressure (alphabetical):</span>
+    <div class="uf-chips">
+      ${endangered
+        .map(
+          (f) => `
+        <button type="button" class="uf-chip" data-uf-pick="${f.id}">
+          <img src="${f.poster}" alt="" decoding="async" />
+          <span>${escapeHtml(f.title)}</span>
+        </button>`
+        )
+        .join('')}
+    </div>
+  `;
+
+  els.underFireBanner.querySelectorAll('[data-uf-pick]').forEach((btn) => {
+    btn.addEventListener('click', () => openScreeningModal(btn.dataset.ufPick));
+  });
+}
+
 function renderPosterWall() {
   const cutMap = getCutMap();
+  const underFireSet = new Set(state.underFireIds || []);
   const films = getFilteredSortedFilms();
 
   els.posterWall.className = `poster-wall density-${densityMode}`;
@@ -646,12 +754,13 @@ function renderPosterWall() {
   }
 
   const frag = document.createDocumentFragment();
-  for (const film of films) {
+  films.forEach((film, idx) => {
     const cut = cutMap.get(film.id);
     const isOut = Boolean(cut);
     const isCutVote = state.todayCut === film.id;
     const isGuarded = state.todaySave === film.id;
     const isChamp = state.championId === film.id;
+    const isUnderFire = !isOut && !isChamp && underFireSet.has(film.id);
 
     const card = document.createElement('button');
     card.type = 'button';
@@ -661,18 +770,24 @@ function renderPosterWall() {
     if (isCutVote) card.classList.add('is-voted');
     if (isGuarded) card.classList.add('is-guessed');
     if (isChamp) card.classList.add('is-champion');
+    if (isUnderFire) card.classList.add('is-under-fire');
 
     let overlayHtml = '';
     if (isChamp) overlayHtml = `<div class="poster-ribbon ribbon-champ">🏆 ULTIMATE WINNER</div>`;
     else if (isOut) overlayHtml = `<div class="poster-cut-stamp">CUT · R${cut.day}</div>`;
     else if (isCutVote) overlayHtml = `<div class="poster-ribbon ribbon-voted">✂️ YOUR CUT</div>`;
     else if (isGuarded) overlayHtml = `<div class="poster-ribbon ribbon-guessed">🛡️ YOUR SHIELD</div>`;
+    else if (isUnderFire) overlayHtml = `<div class="poster-ribbon ribbon-danger">🔥 UNDER FIRE</div>`;
 
     const oscarWord = film.oscars === 1 ? 'Oscar' : 'Oscars';
+    const imgAttrs =
+      idx < 4
+        ? 'loading="eager" fetchpriority="high" decoding="async"'
+        : 'loading="lazy" decoding="async"';
 
     card.innerHTML = `
       <div class="poster-media">
-        <img src="${film.poster}" alt="${escapeHtml(film.title)} (${film.year}) theatrical poster" loading="lazy" />
+        <img src="${film.poster}" alt="${escapeHtml(film.title)} (${film.year}) theatrical poster" ${imgAttrs} />
         <div class="poster-badges">
           <span class="p-chip mono">${film.year}</span>
           <span class="p-chip p-chip-gold" title="Won ${film.oscars} Academy ${oscarWord}">🏆 ${film.oscars}<span class="p-chip-word"> ${oscarWord}</span></span>
@@ -688,7 +803,7 @@ function renderPosterWall() {
 
     card.addEventListener('click', () => openScreeningModal(film.id));
     frag.appendChild(card);
-  }
+  });
   els.posterWall.appendChild(frag);
 }
 
@@ -824,7 +939,50 @@ function formatAgo(ts) {
   return `${Math.floor(mins / 60)}h ago`;
 }
 
+async function toggleNoteApplause(noteId) {
+  const target = state.notes.find((n) => n.id === noteId);
+  if (!target) return;
+
+  const already = state.applaudedIds.includes(noteId);
+  if (already) {
+    state.applaudedIds = state.applaudedIds.filter((id) => id !== noteId);
+    target.applause = Math.max(0, Number(target.applause || 0) - 1);
+  } else {
+    state.applaudedIds.push(noteId);
+    target.applause = Number(target.applause || 0) + 1;
+  }
+  persistLocalBallots();
+  renderBackstageView();
+
+  if (state.isLiveBackend && /^n-\d+$/.test(noteId)) {
+    try {
+      const res = await fetch('/api/applaud', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ noteId, voterId: state.voterId })
+      });
+      if (res.ok) {
+        const data = await res.json();
+        target.applause = Number(data.applause || 0);
+        if (data.applauded && !state.applaudedIds.includes(noteId)) {
+          state.applaudedIds.push(noteId);
+        } else if (!data.applauded) {
+          state.applaudedIds = state.applaudedIds.filter((id) => id !== noteId);
+        }
+        persistLocalBallots();
+        renderBackstageView();
+      }
+    } catch {
+      // keep optimistic applause cleanly
+    }
+  }
+}
+
 function renderBackstageView() {
+  document.querySelectorAll('[data-notes-sort]').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.notesSort === notesSortMode);
+  });
+
   if (state.notes.length === 0) {
     els.commentsWall.innerHTML = `
       <div class="empty-state" style="min-height:180px;">
@@ -834,24 +992,41 @@ function renderBackstageView() {
       </div>
     `;
   } else {
-    els.commentsWall.innerHTML = state.notes
+    const applaudedSet = new Set(state.applaudedIds);
+    const sorted = [...state.notes].sort((a, b) => {
+      if (notesSortMode === 'top') {
+        const diff = Number(b.applause || 0) - Number(a.applause || 0);
+        if (diff !== 0) return diff;
+      }
+      return Number(b.createdAt || 0) - Number(a.createdAt || 0);
+    });
+
+    els.commentsWall.innerHTML = sorted
       .slice(0, 40)
       .map((c) => {
         const f = FILM_BY_ID.get(c.filmId);
+        const isApplauded = applaudedSet.has(c.id);
+        const count = Number(c.applause || 0);
         const stanceHtml =
           c.stance === 'save'
             ? `<span class="stance-badge stance-save">🛡️ SAVE</span>`
             : `<span class="stance-badge stance-cut">✂️ CUT</span>`;
         return `
           <article class="comment-card${c.isUser ? ' is-user' : ''}">
-            <img class="comment-poster" data-inspect="${c.filmId}" src="${f ? f.poster : ''}" alt="${f ? escapeHtml(f.title) : ''}" />
-            <div>
+            <img class="comment-poster" data-inspect="${c.filmId}" src="${f ? f.poster : ''}" alt="${f ? escapeHtml(f.title) : ''}" loading="lazy" decoding="async" />
+            <div class="comment-body">
               <div class="comment-meta">
                 ${c.isUser ? `<span class="you-pill">YOU</span>` : ''}
                 ${stanceHtml}
                 <strong style="color:${c.stance === 'save' ? 'var(--gold)' : 'var(--crimson)'}">${f ? escapeHtml(f.title) : c.filmId}</strong> · ${formatAgo(c.createdAt)}
               </div>
               <p class="comment-text">${escapeHtml(c.text)}</p>
+              <div class="comment-actions">
+                <button type="button" class="applaud-btn${isApplauded ? ' is-applauded' : ''}" data-applaud="${escapeHtml(c.id)}" aria-pressed="${isApplauded}">
+                  <span>👏</span>
+                  <span class="mono">${count > 0 ? fmtNum(count) : 'Applaud'}</span>
+                </button>
+              </div>
             </div>
           </article>
         `;
@@ -860,6 +1035,9 @@ function renderBackstageView() {
 
     els.commentsWall.querySelectorAll('[data-inspect]').forEach((img) => {
       img.addEventListener('click', () => openScreeningModal(img.dataset.inspect));
+    });
+    els.commentsWall.querySelectorAll('[data-applaud]').forEach((btn) => {
+      btn.addEventListener('click', () => toggleNoteApplause(btn.dataset.applaud));
     });
   }
 
@@ -921,10 +1099,55 @@ function renderBallotDock() {
   els.dockStatusPill.textContent = castCount === 2 ? '✓ 2/2 Sealed' : `${castCount}/2 Cast`;
 }
 
+function computeReelStats() {
+  const cutByRound = new Map(state.cuttingRoom.map((c) => [c.day, c.filmId]));
+  const entries = (state.ballotHistory || []).filter((e) => e && (e.saveId || e.cutId));
+  const roundSet = new Set(entries.map((e) => e.round));
+
+  let streak = 0;
+  let cursor = roundSet.has(state.round)
+    ? state.round
+    : roundSet.has(state.round - 1)
+    ? state.round - 1
+    : 0;
+  while (cursor >= 1 && roundSet.has(cursor)) {
+    streak += 1;
+    cursor -= 1;
+  }
+
+  let shieldsHeld = 0;
+  let cutHits = 0;
+  for (const e of entries) {
+    if (!cutByRound.has(e.round)) continue;
+    const eliminatedId = cutByRound.get(e.round);
+    if (e.saveId && e.saveId !== eliminatedId) shieldsHeld += 1;
+    if (e.cutId && e.cutId === eliminatedId) cutHits += 1;
+  }
+
+  return {
+    streak,
+    rounds: entries.length,
+    shieldsHeld,
+    cutHits,
+    entries,
+    cutByRound
+  };
+}
+
+function renderNavStreak() {
+  if (!els.btnMyReel) return;
+  const stats = computeReelStats();
+  els.navStreakIcon.textContent = stats.streak > 0 ? '🔥' : '🎞️';
+  els.navStreakCount.textContent = String(stats.streak || stats.rounds);
+  els.btnMyReel.classList.toggle('has-streak', stats.streak > 0);
+}
+
 function renderAll() {
   applyTheme();
+  renderNavStreak();
   renderHeroAndChrome();
   renderDecadeStrip();
+  renderUnderFireBanner();
   renderPosterWall();
   renderArchiveView();
   renderBackstageView();
@@ -1017,11 +1240,37 @@ function closeScreeningModal() {
   syncBodyModalLock();
 }
 
+function getScreeningNavList() {
+  const filtered = getFilteredSortedFilms();
+  if (filtered.some((f) => f.id === screeningFilmId)) return filtered;
+  return OSCAR_FILMS;
+}
+
+function stepScreeningFilm(delta) {
+  if (!screeningFilmId) return;
+  const navList = getScreeningNavList();
+  if (navList.length <= 1) return;
+  const idx = navList.findIndex((f) => f.id === screeningFilmId);
+  const nextIdx = ((idx < 0 ? 0 : idx) + delta + navList.length) % navList.length;
+  screeningFilmId = navList[nextIdx].id;
+  els.scrReasonInput.value = '';
+  els.scrReasonCount.textContent = '0/120';
+  renderScreeningModal();
+}
+
 function renderScreeningModal() {
   const film = FILM_BY_ID.get(screeningFilmId);
   if (!film) return;
 
+  const navList = getScreeningNavList();
+  const navIdx = navList.findIndex((f) => f.id === film.id);
+  if (els.scrPos) {
+    els.scrPos.textContent = `${navIdx >= 0 ? navIdx + 1 : 1} / ${navList.length}`;
+  }
+
   const cut = getCutMap().get(film.id);
+  const isUnderFire = !cut && !state.championId && (state.underFireIds || []).includes(film.id);
+
   els.scrAmbient.style.backgroundImage = `url('${film.poster}')`;
   els.scrPosterImg.src = film.poster;
   els.scrPosterImg.alt = `${film.title} (${film.year}) theatrical poster`;
@@ -1033,8 +1282,19 @@ function renderScreeningModal() {
   els.scrYear.textContent = `${film.year} (${film.ceremonyYear})`;
   els.scrGenre.textContent = film.genre;
   els.scrOscars.textContent = `🏆 ${film.oscars} Oscar${film.oscars === 1 ? '' : 's'}`;
+  els.scrDangerChip?.classList.toggle('hidden', !isUnderFire);
   els.scrTitle.textContent = film.title;
   els.scrDirector.textContent = `Directed by ${film.director}`;
+
+  if (els.scrTrailerLink) {
+    els.scrTrailerLink.href = `https://www.youtube.com/results?search_query=${encodeURIComponent(
+      `${film.title} ${film.ceremonyYear} official trailer`
+    )}`;
+  }
+  if (els.scrLbxdLink) {
+    els.scrLbxdLink.href = `https://letterboxd.com/search/${encodeURIComponent(film.title)}/`;
+  }
+
   els.scrNote.textContent = film.note;
 
   if (cut) {
@@ -1371,14 +1631,340 @@ function stopConfetti() {
 }
 
 /* ==========================================================================
-   Viral Share Cards
+   Modal 5 ("My Reel" Record) & Modal 6 (Canvas 1080×1350 PNG Share Studio)
    ========================================================================== */
-async function shareDailyBallot() {
+function openReelModal() {
+  const stats = computeReelStats();
+  els.statStreak.textContent = String(stats.streak);
+  els.statRounds.textContent = String(stats.rounds);
+  els.statShields.textContent = String(stats.shieldsHeld);
+  els.statCuts.textContent = String(stats.cutHits);
+
+  if (stats.entries.length === 0) {
+    els.reelHistoryList.innerHTML = `
+      <div class="empty-state" style="min-height:130px;padding:18px;">
+        <div class="empty-state-icon" aria-hidden="true">🎬</div>
+        <h3 class="empty-state-title" style="font-size:16px;">No ballots cast yet</h3>
+        <p class="empty-state-sub">Cast a Save Shield and Cut Ballot today to start your daily cinema streak!</p>
+      </div>
+    `;
+  } else {
+    els.reelHistoryList.innerHTML = [...stats.entries]
+      .reverse()
+      .map((entry) => {
+        const sf = entry.saveId ? FILM_BY_ID.get(entry.saveId) : null;
+        const cf = entry.cutId ? FILM_BY_ID.get(entry.cutId) : null;
+        const eliminatedId = stats.cutByRound.get(entry.round);
+        const resolved = stats.cutByRound.has(entry.round);
+
+        let saveTag = '';
+        if (sf && resolved) {
+          saveTag =
+            eliminatedId === sf.id
+              ? `<span class="reel-tag reel-tag-lost">Cut 💔</span>`
+              : `<span class="reel-tag reel-tag-ok">Survived ✓</span>`;
+        }
+        let cutTag = '';
+        if (cf && resolved) {
+          cutTag =
+            eliminatedId === cf.id
+              ? `<span class="reel-tag reel-tag-hit">Eliminated 🎯</span>`
+              : '';
+        }
+
+        return `
+          <div class="reel-row">
+            <div class="reel-row-head">
+              <span class="mono">ROUND ${String(entry.round).padStart(2, '0')}</span>
+              <span style="color:var(--ink-muted);font-weight:600;">${resolved ? 'Completed' : 'Live Round'}</span>
+            </div>
+            <div class="reel-row-picks">
+              <div>🛡️ Save: <strong>${sf ? escapeHtml(sf.title) : '—'}</strong>${saveTag}</div>
+              <div>✂️ Cut: <strong>${cf ? escapeHtml(cf.title) : '—'}</strong>${cutTag}</div>
+            </div>
+          </div>
+        `;
+      })
+      .join('');
+  }
+
+  els.reelModal.classList.remove('hidden');
+  els.reelModal.querySelector('.modal-card')?.scrollTo(0, 0);
+  syncBodyModalLock();
+}
+
+function closeReelModal() {
+  els.reelModal.classList.add('hidden');
+  syncBodyModalLock();
+}
+
+function getBallotShareText() {
   const aliveCount = getAliveFilms().length;
   const sf = state.todaySave ? FILM_BY_ID.get(state.todaySave) : null;
   const cf = state.todayCut ? FILM_BY_ID.get(state.todayCut) : null;
-  const url = window.location.origin.startsWith('http://localhost') ? '' : `\n${window.location.origin}`;
-  const text = `🎬 THE FINAL REEL · Round ${state.round} (${aliveCount}/98 Best Picture winners left)\n🛡️ My Save Shield: ${sf ? `${sf.title} (${sf.year})` : 'Not picked yet'}\n✂️ My Cut Ballot: ${cf ? `${cf.title} (${cf.year})` : 'Not cast yet'}\n🏆 Which Best Picture deserves to be the Ultimate Winner?${url}`;
+  const hostUrl = window.location.origin.startsWith('http://localhost')
+    ? 'https://thefinalreel.pages.dev'
+    : window.location.origin;
+  return `🎬 THE FINAL REEL · Round ${state.round} (${aliveCount}/98 Best Picture winners left)\n🛡️ My Save Shield: ${sf ? `${sf.title} (${sf.year})` : 'Not picked yet'}\n✂️ My Cut Ballot: ${cf ? `${cf.title} (${cf.year})` : 'Not cast yet'}\n🏆 Vote daily before 00:00 UTC → ${hostUrl}`;
+}
+
+function loadCanvasImage(src) {
+  if (canvasImageCache.has(src)) return Promise.resolve(canvasImageCache.get(src));
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      canvasImageCache.set(src, img);
+      resolve(img);
+    };
+    img.onerror = () => resolve(null);
+    img.src = src;
+  });
+}
+
+function drawRoundedRectPath(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+}
+
+function drawWrappedCenterText(ctx, text, cx, startY, maxWidth, lineHeight, maxLines = 2) {
+  const words = String(text || '').split(/\s+/);
+  const lines = [];
+  let line = '';
+  for (const word of words) {
+    const test = line ? `${line} ${word}` : word;
+    if (ctx.measureText(test).width > maxWidth && line) {
+      lines.push(line);
+      line = word;
+      if (lines.length === maxLines - 1) break;
+    } else {
+      line = test;
+    }
+  }
+  const consumed = lines.join(' ').split(/\s+/).filter(Boolean).length;
+  const remainder = words.slice(consumed).join(' ');
+  if (remainder) {
+    let last = remainder;
+    while (ctx.measureText(last).width > maxWidth && last.length > 3) {
+      last = `${last.slice(0, -4).trim()}…`;
+    }
+    lines.push(last);
+  } else if (line) {
+    lines.push(line);
+  }
+  lines.slice(0, maxLines).forEach((ln, i) => {
+    ctx.fillText(ln, cx, startY + i * lineHeight);
+  });
+}
+
+async function drawBallotCardCanvas() {
+  const canvas = els.shareCardCanvas;
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const W = 1080;
+  const H = 1350;
+
+  // Obsidian Cinema Backdrop
+  const bgGrad = ctx.createRadialGradient(W / 2, 220, 60, W / 2, H / 2, 950);
+  bgGrad.addColorStop(0, '#1c1626');
+  bgGrad.addColorStop(0.55, '#0d0b13');
+  bgGrad.addColorStop(1, '#07060a');
+  ctx.fillStyle = bgGrad;
+  ctx.fillRect(0, 0, W, H);
+
+  // Outer Gold Frame
+  drawRoundedRectPath(ctx, 28, 28, W - 56, H - 56, 34);
+  ctx.strokeStyle = 'rgba(229, 191, 101, 0.48)';
+  ctx.lineWidth = 3;
+  ctx.stroke();
+
+  const aliveCount = getAliveFilms().length;
+  const stats = computeReelStats();
+
+  // Top Kicker Pill
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#e5bf65';
+  ctx.font = '800 24px "JetBrains Mono", monospace';
+  const streakTxt = stats.streak > 0 ? `  ·  🔥 ${stats.streak} ROUND STREAK` : '';
+  ctx.fillText(`ROUND ${String(state.round).padStart(2, '0')} / 97  ·  ${aliveCount} FILMS LEFT${streakTxt}`, W / 2, 104);
+
+  // Brand Title
+  ctx.fillStyle = '#f8f3e8';
+  ctx.font = '800 66px "Playfair Display", Georgia, serif';
+  ctx.fillText('THE FINAL REEL', W / 2, 178);
+
+  ctx.fillStyle = '#b3ab9e';
+  ctx.font = '600 24px "Plus Jakarta Sans", sans-serif';
+  ctx.fillText('98 Years of Best Picture Winners (1927–2026) · Only One Survives', W / 2, 222);
+
+  const sf = state.todaySave ? FILM_BY_ID.get(state.todaySave) : null;
+  const cf = state.todayCut ? FILM_BY_ID.get(state.todayCut) : null;
+  const [sImg, cImg] = await Promise.all([
+    sf ? loadCanvasImage(sf.poster) : Promise.resolve(null),
+    cf ? loadCanvasImage(cf.poster) : Promise.resolve(null)
+  ]);
+
+  const slots = [
+    {
+      x: 78,
+      label: '🛡️ MY SAVE SHIELD',
+      accent: '#e5bf65',
+      tint: 'rgba(229, 191, 101, 0.14)',
+      film: sf,
+      img: sImg,
+      emptyText: 'No Save Shield Picked'
+    },
+    {
+      x: 572,
+      label: '✂️ MY CUT BALLOT',
+      accent: '#e03c4b',
+      tint: 'rgba(224, 60, 75, 0.15)',
+      film: cf,
+      img: cImg,
+      emptyText: 'No Cut Ballot Cast'
+    }
+  ];
+
+  for (const slot of slots) {
+    const pw = 430;
+    const ph = 645;
+    const py = 326;
+    const cx = slot.x + pw / 2;
+
+    // Header Badge above poster
+    drawRoundedRectPath(ctx, slot.x + 35, 266, pw - 70, 44, 22);
+    ctx.fillStyle = slot.tint;
+    ctx.fill();
+    ctx.strokeStyle = slot.accent;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.fillStyle = slot.accent;
+    ctx.font = '800 22px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText(slot.label, cx, 296);
+
+    // Poster Card Shadow & Clip
+    ctx.save();
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.65)';
+    ctx.shadowBlur = 32;
+    ctx.shadowOffsetY = 14;
+    drawRoundedRectPath(ctx, slot.x, py, pw, ph, 22);
+    ctx.fillStyle = '#15121d';
+    ctx.fill();
+    ctx.restore();
+
+    ctx.save();
+    drawRoundedRectPath(ctx, slot.x, py, pw, ph, 22);
+    ctx.clip();
+    if (slot.img) {
+      ctx.drawImage(slot.img, slot.x, py, pw, ph);
+    } else {
+      ctx.fillStyle = '#14111c';
+      ctx.fillRect(slot.x, py, pw, ph);
+      ctx.fillStyle = slot.accent;
+      ctx.font = '800 110px "Playfair Display", Georgia, serif';
+      ctx.fillText('?', cx, py + ph / 2 + 18);
+      ctx.fillStyle = '#8e8699';
+      ctx.font = '700 24px "Plus Jakarta Sans", sans-serif';
+      ctx.fillText(slot.emptyText, cx, py + ph / 2 + 82);
+    }
+    ctx.restore();
+
+    drawRoundedRectPath(ctx, slot.x, py, pw, ph, 22);
+    ctx.strokeStyle = slot.accent;
+    ctx.lineWidth = 4;
+    ctx.stroke();
+
+    // Caption Below Poster
+    if (slot.film) {
+      ctx.fillStyle = '#f8f3e8';
+      ctx.font = '700 32px "Playfair Display", Georgia, serif';
+      drawWrappedCenterText(ctx, slot.film.title, cx, py + ph + 48, pw - 12, 38, 2);
+
+      ctx.fillStyle = slot.accent;
+      ctx.font = '700 21px "Plus Jakarta Sans", sans-serif';
+      const oscWord = slot.film.oscars === 1 ? 'Oscar' : 'Oscars';
+      ctx.fillText(`${slot.film.year} · #${slot.film.ceremony} · 🏆 ${slot.film.oscars} ${oscWord}`, cx, py + ph + 124);
+    } else {
+      ctx.fillStyle = '#7e778a';
+      ctx.font = '700 28px "Playfair Display", Georgia, serif';
+      ctx.fillText('Slot Open Today', cx, py + ph + 54);
+    }
+  }
+
+  // Footer CTA Pill
+  drawRoundedRectPath(ctx, 130, 1170, W - 260, 112, 26);
+  ctx.fillStyle = 'rgba(229, 191, 101, 0.1)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(229, 191, 101, 0.42)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  ctx.fillStyle = '#c8c0b3';
+  ctx.font = '600 22px "Plus Jakarta Sans", sans-serif';
+  ctx.fillText('Cast your daily Save Shield & Cut Ballot before 00:00 UTC', W / 2, 1214);
+
+  const hostLabel = window.location.hostname === 'localhost' ? 'thefinalreel.pages.dev' : window.location.host;
+  ctx.fillStyle = '#e5bf65';
+  ctx.font = '800 30px "JetBrains Mono", monospace';
+  ctx.fillText(hostLabel, W / 2, 1258);
+}
+
+async function openShareModal() {
+  els.shareModal.classList.remove('hidden');
+  els.shareModal.querySelector('.modal-card')?.scrollTo(0, 0);
+  syncBodyModalLock();
+  await drawBallotCardCanvas();
+}
+
+function closeShareModal() {
+  els.shareModal.classList.add('hidden');
+  syncBodyModalLock();
+}
+
+function canvasToPngBlob(canvas) {
+  return new Promise((resolve) => canvas.toBlob((b) => resolve(b), 'image/png'));
+}
+
+async function downloadBallotCardPng() {
+  await drawBallotCardCanvas();
+  const blob = await canvasToPngBlob(els.shareCardCanvas);
+  if (!blob) return;
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `the-final-reel-round-${state.round}.png`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+  showToast('Ballot poster card saved as PNG!');
+}
+
+async function shareNativeBallotCard() {
+  await drawBallotCardCanvas();
+  const text = getBallotShareText();
+  const blob = await canvasToPngBlob(els.shareCardCanvas);
+
+  if (blob && typeof File === 'function' && typeof navigator.canShare === 'function') {
+    const file = new File([blob], `the-final-reel-round-${state.round}.png`, { type: 'image/png' });
+    if (navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file], text });
+        return;
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+      }
+    }
+  }
 
   if (isCoarsePointer() && typeof navigator.share === 'function') {
     try {
@@ -1389,9 +1975,21 @@ async function shareDailyBallot() {
     }
   }
 
+  // Desktop fallback: save crisp PNG + copy text caption simultaneously!
+  await downloadBallotCardPng();
   try {
     await navigator.clipboard.writeText(text);
-    showToast('Shareable ballot card copied to clipboard!');
+    showToast('PNG downloaded & tweet caption copied!');
+  } catch {
+    // download toast already shown
+  }
+}
+
+async function copyBallotTextOnly() {
+  const text = getBallotShareText();
+  try {
+    await navigator.clipboard.writeText(text);
+    showToast('Shareable ballot text copied to clipboard!');
   } catch {
     showToast(text);
   }
@@ -1426,7 +2024,13 @@ function bindEvents() {
     applyTheme();
   });
 
-  els.dockShareBtn.addEventListener('click', shareDailyBallot);
+  els.dockShareBtn.addEventListener('click', openShareModal);
+  els.btnMyReel?.addEventListener('click', openReelModal);
+  els.reelClose?.addEventListener('click', closeReelModal);
+  els.shareClose?.addEventListener('click', closeShareModal);
+  els.btnShareNative?.addEventListener('click', shareNativeBallotCard);
+  els.btnShareDownload?.addEventListener('click', downloadBallotCardPng);
+  els.btnShareCopyText?.addEventListener('click', copyBallotTextOnly);
 
   els.btnOpenShieldPicker.addEventListener('click', () => openPickerModal('save'));
   els.btnOpenCutPicker.addEventListener('click', () => openPickerModal('cut'));
@@ -1458,11 +2062,18 @@ function bindEvents() {
     if (!e.target.closest('.search-wrap')) els.searchDropdown.classList.add('hidden');
   });
 
-  document.querySelectorAll('.seg-btn').forEach((btn) => {
+  document.querySelectorAll('.seg-btn[data-status]').forEach((btn) => {
     btn.addEventListener('click', () => {
       statusFilter = btn.dataset.status;
       renderHeroAndChrome();
       renderPosterWall();
+    });
+  });
+
+  document.querySelectorAll('[data-notes-sort]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      notesSortMode = btn.dataset.notesSort;
+      renderBackstageView();
     });
   });
 
@@ -1480,21 +2091,53 @@ function bindEvents() {
   });
 
   els.scrClose.addEventListener('click', closeScreeningModal);
+  els.scrPrev?.addEventListener('click', () => stepScreeningFilm(-1));
+  els.scrNext?.addEventListener('click', () => stepScreeningFilm(1));
   els.scrSaveBtn.addEventListener('click', () => handleScreeningAction('save'));
   els.scrCutBtn.addEventListener('click', () => handleScreeningAction('cut'));
   els.scrReasonInput.addEventListener('input', () => {
     els.scrReasonCount.textContent = `${els.scrReasonInput.value.length}/120`;
   });
 
+  // Mobile horizontal swipe inside Screening Room to browse Prev / Next film
+  let touchStartX = 0;
+  let touchStartY = 0;
+  els.screeningModal.addEventListener(
+    'touchstart',
+    (e) => {
+      if (!e.touches[0] || e.target.tagName === 'INPUT') return;
+      touchStartX = e.touches[0].clientX;
+      touchStartY = e.touches[0].clientY;
+    },
+    { passive: true }
+  );
+  els.screeningModal.addEventListener(
+    'touchend',
+    (e) => {
+      if (!touchStartX || !e.changedTouches[0] || e.target.tagName === 'INPUT') return;
+      const dx = e.changedTouches[0].clientX - touchStartX;
+      const dy = e.changedTouches[0].clientY - touchStartY;
+      touchStartX = 0;
+      touchStartY = 0;
+      if (Math.abs(dx) > 58 && Math.abs(dx) > Math.abs(dy) * 1.7) {
+        stepScreeningFilm(dx < 0 ? 1 : -1);
+      }
+    },
+    { passive: true }
+  );
+
   els.btnEnvContinue.addEventListener('click', closeEnvelopeModal);
   els.champClose.addEventListener('click', closeChampionModal);
   els.btnCopyShare.addEventListener('click', copyChampionShare);
 
-  [els.screeningModal, els.pickerModal, els.championModal].forEach((m) => {
+  [els.screeningModal, els.pickerModal, els.championModal, els.reelModal, els.shareModal].forEach((m) => {
+    if (!m) return;
     m.addEventListener('click', (e) => {
       if (e.target === m) {
         if (m === els.screeningModal) closeScreeningModal();
         else if (m === els.championModal) closeChampionModal();
+        else if (m === els.reelModal) closeReelModal();
+        else if (m === els.shareModal) closeShareModal();
         else closePickerModal();
       }
     });
@@ -1505,7 +2148,16 @@ function bindEvents() {
       closeScreeningModal();
       closePickerModal();
       closeChampionModal();
+      closeReelModal();
+      closeShareModal();
       if (!els.envelopeModal.classList.contains('hidden')) closeEnvelopeModal();
+    } else if (
+      !els.screeningModal.classList.contains('hidden') &&
+      document.activeElement.tagName !== 'INPUT' &&
+      (e.key === 'ArrowLeft' || e.key === 'ArrowRight')
+    ) {
+      e.preventDefault();
+      stepScreeningFilm(e.key === 'ArrowRight' ? 1 : -1);
     } else if (e.key === '/' && document.activeElement.tagName !== 'INPUT') {
       e.preventDefault();
       els.filmSearch.focus();

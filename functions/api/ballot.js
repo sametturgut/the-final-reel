@@ -1,4 +1,4 @@
-import { VALID_FILM_SET, ensureSeasonAndRollover, getTodayUtc, sha256Hex } from '../../data/server-shared.js';
+import { VALID_FILM_SET, ensureSeasonAndRollover, purgeStateEdgeCache, sha256Hex } from '../../data/server-shared.js';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_BALLOTS_PER_IP_PER_ROUND = 25; // CGNAT/Wi-Fi friendly while stopping single-IP bot floods
@@ -112,16 +112,7 @@ export async function onRequestPost(context) {
   }
 
   // Purge local edge cache for /api/state so a page reload immediately reflects the newly cast ballot
-  const cache = typeof caches !== 'undefined' && caches.default ? caches.default : null;
-  if (cache) {
-    const url = new URL(request.url);
-    const cacheKey = new Request(`${url.origin}/api/state?utc=${getTodayUtc()}`, { method: 'GET' });
-    if (typeof context.waitUntil === 'function') {
-      context.waitUntil(cache.delete(cacheKey));
-    } else {
-      await cache.delete(cacheKey);
-    }
-  }
+  await purgeStateEdgeCache(context);
 
   return Response.json({ ok: true, round: Number(season.current_round) });
 }
