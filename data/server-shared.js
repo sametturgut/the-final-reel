@@ -54,12 +54,21 @@ export async function ensureApplauseSchema(db) {
       `CREATE TABLE IF NOT EXISTS note_applause (
          ballot_id INTEGER NOT NULL,
          voter_hash TEXT NOT NULL,
+         ip_hash TEXT,
          created_at TEXT NOT NULL DEFAULT (datetime('now')),
          PRIMARY KEY (ballot_id, voter_hash)
        )`
     ),
     db.prepare('CREATE INDEX IF NOT EXISTS idx_applause_ballot ON note_applause (ballot_id)')
   ]);
+  try {
+    await db.prepare('ALTER TABLE note_applause ADD COLUMN ip_hash TEXT').run();
+  } catch {
+    // Column already exists
+  }
+  await db
+    .prepare('CREATE INDEX IF NOT EXISTS idx_applause_ip ON note_applause (ballot_id, ip_hash)')
+    .run();
   applauseSchemaReady = true;
 }
 

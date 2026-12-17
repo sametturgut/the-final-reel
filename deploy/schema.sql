@@ -38,6 +38,7 @@ CREATE TABLE IF NOT EXISTS cutting_room (
 CREATE TABLE IF NOT EXISTS note_applause (
   ballot_id INTEGER NOT NULL,
   voter_hash TEXT NOT NULL,
+  ip_hash TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   PRIMARY KEY (ballot_id, voter_hash)
 );
@@ -46,6 +47,7 @@ CREATE INDEX IF NOT EXISTS idx_ballots_round ON ballots (season_id, round_num, s
 CREATE INDEX IF NOT EXISTS idx_ballots_ip ON ballots (season_id, round_num, ip_hash, stance);
 CREATE INDEX IF NOT EXISTS idx_cutting_season ON cutting_room (season_id, round_num);
 CREATE INDEX IF NOT EXISTS idx_applause_ballot ON note_applause (ballot_id);
+CREATE INDEX IF NOT EXISTS idx_applause_ip ON note_applause (ballot_id, ip_hash);
 
 INSERT INTO seasons (current_round, round_date)
 SELECT 1, date('now')

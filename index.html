@@ -171,11 +171,15 @@
 
           <div class="sort-size-wrap">
             <select id="sort-select" class="cinema-select" aria-label="Sort films">
-              <option value="chrono-desc">Newest → Classic (2026–1927)</option>
-              <option value="chrono-asc">Chronological (1927–2026)</option>
+              <option value="chrono-desc">Newest First (2026–1927)</option>
+              <option value="chrono-asc">Oldest First (1927–2026)</option>
               <option value="oscars-desc">Most Oscars Won 🏆</option>
               <option value="heat-desc">Most Debated 🔥</option>
             </select>
+
+            <button id="btn-random-film" class="random-film-btn" type="button" title="Inspect a random surviving Best Picture winner">
+              🎲 Random
+            </button>
 
             <div class="density-group" role="group" aria-label="Poster size">
               <button class="density-btn" data-density="compact" type="button" title="Compact Wall">S</button>

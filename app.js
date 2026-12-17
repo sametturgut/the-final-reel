@@ -66,6 +66,7 @@ let state = {
   todaySave: cached.todaySave || null,
   todayCut: cached.todayCut || null,
   lastSeenRevealRound: cached.lastSeenRevealRound || 0,
+  shownShareForRound: cached.shownShareForRound || 0,
   ballotHistory: Array.isArray(cached.ballotHistory) ? cached.ballotHistory : [],
   applaudedIds: Array.isArray(cached.applaudedIds) ? cached.applaudedIds : [],
   isLiveBackend: false
@@ -82,6 +83,7 @@ let pickerMode = 'save'; // 'save' | 'cut'
 let pickerCandidateId = null;
 let isSubmitting = false;
 let lastMidnightSyncUtc = null;
+let lastSyncTimestamp = 0;
 let toastTimer = null;
 let confettiRaf = null;
 const canvasImageCache = new Map();
@@ -184,6 +186,7 @@ function persistLocalBallots() {
     todaySave: state.todaySave,
     todayCut: state.todayCut,
     lastSeenRevealRound: state.lastSeenRevealRound,
+    shownShareForRound: state.shownShareForRound,
     ballotHistory: state.ballotHistory,
     applaudedIds: state.applaudedIds.slice(-150),
     localNotes: state.notes.filter((n) => n.isUser).slice(0, 10),
@@ -230,6 +233,7 @@ const els = {
   segAlive: document.getElementById('seg-alive'),
   segOut: document.getElementById('seg-out'),
   sortSelect: document.getElementById('sort-select'),
+  btnRandomFilm: document.getElementById('btn-random-film'),
   decadeStrip: document.getElementById('decade-strip'),
   underFireBanner: document.getElementById('under-fire-banner'),
   posterWall: document.getElementById('poster-wall'),
@@ -353,6 +357,7 @@ async function syncLiveState(forceFresh = false) {
     if (!data || typeof data.round !== 'number') return;
 
     state.isLiveBackend = true;
+    lastSyncTimestamp = Date.now();
     const cachedNow = loadUserCache();
     const roundChanged = typeof cachedNow.round === 'number' && cachedNow.round !== data.round;
     const prevRoundVotes = roundChanged
@@ -376,18 +381,25 @@ async function syncLiveState(forceFresh = false) {
       state.notes = Array.isArray(data.notes) ? data.notes : [];
       state.recentPulse = Array.isArray(data.recentPulse) ? data.recentPulse : [];
     } else {
-      // Never roll back optimistic ballot count or user's own note during CDN cache window
+      // Promote matching server note to isUser: true so authors get real server IDs & live applause counts!
       state.todayBallots = Math.max(state.todayBallots, Number(data.todayBallots || 0));
       const serverNotes = Array.isArray(data.notes) ? data.notes : [];
       const userNotes = state.notes.filter((n) => n.isUser);
-      const mergedNotes = [...userNotes];
-      for (const sn of serverNotes) {
-        const dup = userNotes.some(
+      const matchedUserKeys = new Set();
+      const mergedServer = serverNotes.map((sn) => {
+        const isOwn = userNotes.some(
           (un) => un.stance === sn.stance && un.filmId === sn.filmId && un.text === sn.text
         );
-        if (!dup) mergedNotes.push(sn);
-      }
-      state.notes = mergedNotes.slice(0, 40);
+        if (isOwn) {
+          matchedUserKeys.add(`${sn.stance}:${sn.filmId}:${sn.text}`);
+          return { ...sn, isUser: true };
+        }
+        return sn;
+      });
+      const pendingLocalOnly = userNotes.filter(
+        (un) => !matchedUserKeys.has(`${un.stance}:${un.filmId}:${un.text}`) && String(un.id).startsWith('user-')
+      );
+      state.notes = [...pendingLocalOnly, ...mergedServer].slice(0, 40);
       if (Array.isArray(data.recentPulse) && data.recentPulse.length >= state.recentPulse.length) {
         state.recentPulse = data.recentPulse;
       }
@@ -465,6 +477,11 @@ async function submitBallot(stance, filmId, noteText = '') {
       createdAt: nowTs
     });
 
+    const completedBothNow = Boolean(state.todaySave && state.todayCut) && state.shownShareForRound !== state.round;
+    if (completedBothNow) {
+      state.shownShareForRound = state.round;
+    }
+
     persistLocalBallots();
     renderAll();
     showToast(
@@ -472,6 +489,14 @@ async function submitBallot(stance, filmId, noteText = '') {
         ? `🛡️ Save Shield activated for "${film.title}"!`
         : `✂️ Cut Ballot sealed for "${film.title}"!`
     );
+
+    if (completedBothNow) {
+      setTimeout(() => {
+        closeScreeningModal();
+        closePickerModal();
+        openShareModal();
+      }, 480);
+    }
     return true;
   } finally {
     isSubmitting = false;
@@ -1097,6 +1122,7 @@ function renderBallotDock() {
   const castCount = (sFilm ? 1 : 0) + (cFilm ? 1 : 0);
   els.dockStatusPill.classList.toggle('is-complete', castCount === 2);
   els.dockStatusPill.textContent = castCount === 2 ? '✓ 2/2 Sealed' : `${castCount}/2 Cast`;
+  els.dockShareBtn.classList.toggle('is-ready', castCount === 2);
 }
 
 function computeReelStats() {
@@ -1188,7 +1214,16 @@ function handleSearchInput() {
   ).slice(0, 10);
 
   if (hits.length === 0) {
-    els.searchDropdown.classList.add('hidden');
+    if (q.length >= 2) {
+      els.searchDropdown.innerHTML = `
+        <div class="search-empty-note">
+          No Best Picture winner matches <strong>"${escapeHtml(els.filmSearch.value.trim())}"</strong> — yes, the Academy snubbed plenty of classics!
+        </div>
+      `;
+      els.searchDropdown.classList.remove('hidden');
+    } else {
+      els.searchDropdown.classList.add('hidden');
+    }
     return;
   }
 
@@ -1765,9 +1800,23 @@ function drawWrappedCenterText(ctx, text, cx, startY, maxWidth, lineHeight, maxL
   });
 }
 
+function drawImageCover(ctx, img, x, y, w, h) {
+  const iw = img.naturalWidth || img.width || w;
+  const ih = img.naturalHeight || img.height || h;
+  const scale = Math.max(w / iw, h / ih);
+  const sw = w / scale;
+  const sh = h / scale;
+  const sx = (iw - sw) / 2;
+  const sy = (ih - sh) / 2;
+  ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
+}
+
 async function drawBallotCardCanvas() {
   const canvas = els.shareCardCanvas;
   if (!canvas) return;
+  if (document.fonts && document.fonts.ready) {
+    await Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 380))]);
+  }
   const ctx = canvas.getContext('2d');
   const W = 1080;
   const H = 1350;
@@ -1865,7 +1914,7 @@ async function drawBallotCardCanvas() {
     drawRoundedRectPath(ctx, slot.x, py, pw, ph, 22);
     ctx.clip();
     if (slot.img) {
-      ctx.drawImage(slot.img, slot.x, py, pw, ph);
+      drawImageCover(ctx, slot.img, slot.x, py, pw, ph);
     } else {
       ctx.fillStyle = '#14111c';
       ctx.fillRect(slot.x, py, pw, ph);
@@ -2082,6 +2131,13 @@ function bindEvents() {
     renderPosterWall();
   });
 
+  els.btnRandomFilm?.addEventListener('click', () => {
+    const pool = getAliveFilms().filter((f) => f.id !== screeningFilmId);
+    const list = pool.length > 0 ? pool : OSCAR_FILMS;
+    const pick = list[Math.floor(Math.random() * list.length)];
+    if (pick) openScreeningModal(pick.id);
+  });
+
   document.querySelectorAll('.density-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       densityMode = btn.dataset.density;
@@ -2176,3 +2232,12 @@ setInterval(updateUtcCountdown, 1000);
 setInterval(() => {
   if (state.isLiveBackend) syncLiveState(false);
 }, 25000);
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') {
+    updateUtcCountdown();
+    if (state.isLiveBackend && Date.now() - lastSyncTimestamp > 12000) {
+      syncLiveState(false);
+    }
+  }
+});
