@@ -74,13 +74,26 @@ let decadeFilter = 'all';
 let sortMode = 'chrono-desc';
 let densityMode = 'gallery';
 let screeningFilmId = null;
-let armedAction = null; // null | 'save' | 'cut'
 let pickerMode = 'save'; // 'save' | 'cut'
 let pickerCandidateId = null;
 let isSubmitting = false;
 let lastMidnightSyncUtc = null;
 let toastTimer = null;
 let confettiRaf = null;
+
+function isCoarsePointer() {
+  return (
+    (typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches) ||
+    window.innerWidth <= 768
+  );
+}
+
+function syncBodyModalLock() {
+  const anyOpen = [els.screeningModal, els.pickerModal, els.envelopeModal, els.championModal].some(
+    (m) => m && !m.classList.contains('hidden')
+  );
+  document.body.style.overflow = anyOpen ? 'hidden' : '';
+}
 
 function fmtNum(n) {
   return new Intl.NumberFormat('en-US').format(Math.round(n));
@@ -94,14 +107,14 @@ function fmtShortK(n) {
 }
 
 function fmtNetShort(net) {
-  if (net > 0) return `-${fmtShortK(net)}`;
-  if (net < 0) return `+${fmtShortK(net)}`;
+  if (net > 0) return `+${fmtShortK(net)}`;
+  if (net < 0) return `-${fmtShortK(net)}`;
   return '0';
 }
 
 function fmtNetFull(net) {
-  if (net > 0) return `Net -${fmtNum(net)}`;
-  if (net < 0) return `Net +${fmtNum(Math.abs(net))}`;
+  if (net > 0) return `Net +${fmtNum(net)} cuts`;
+  if (net < 0) return `Net -${fmtNum(Math.abs(net))} shielded`;
   return 'Net 0';
 }
 
@@ -486,7 +499,7 @@ function renderHeroAndChrome() {
         <div>
           <div class="spot-kicker">LAST CUT · ROUND ${latest.day}</div>
           <h3 class="spot-title">${escapeHtml(cutFilm.title)}</h3>
-          <p class="spot-meta">${cutFilm.year} · Net ${fmtNetShort(latest.top5[0].netScore)}</p>
+          <p class="spot-meta">${cutFilm.year} · ${fmtNetFull(latest.top5?.[0]?.netScore ?? 0)}</p>
           <div class="spot-actions">
             <button type="button" class="spot-link" id="spot-replay-env">✉ Replay Envelope</button>
             <button type="button" class="spot-link" id="spot-report-btn">Report</button>
@@ -748,18 +761,19 @@ function renderArchiveView() {
       const card = document.createElement('button');
       card.type = 'button';
       card.className = 'poster-card is-out';
+      const topRec = entry.top5?.[0] || { netScore: 0, cutVotes: 0, saveShields: 0 };
       card.innerHTML = `
         <div class="poster-media">
           <img src="${f.poster}" alt="${escapeHtml(f.title)}" loading="lazy" />
           <div class="poster-badges">
             <span class="p-chip mono">${f.year}</span>
-            <span class="p-chip mono">${fmtNetShort(entry.top5[0].netScore)}</span>
+            <span class="p-chip mono">Net ${fmtNetShort(topRec.netScore)}</span>
           </div>
           <div class="poster-cut-stamp">CUT · R${entry.day}</div>
         </div>
         <div class="poster-foot">
           <div class="poster-title">${escapeHtml(f.title)}</div>
-          <div class="poster-sub">✂️ ${fmtShortK(entry.top5[0].cutVotes)} cuts · 🛡️ ${fmtShortK(entry.top5[0].saveShields)} shields</div>
+          <div class="poster-sub">✂️ ${fmtShortK(topRec.cutVotes)} cuts · 🛡️ ${fmtShortK(topRec.saveShields)} shields</div>
         </div>
       `;
       card.addEventListener('click', () => openScreeningModal(f.id));
@@ -989,17 +1003,18 @@ function handleSearchInput() {
    ========================================================================== */
 function openScreeningModal(filmId) {
   screeningFilmId = filmId;
-  armedAction = null;
   els.scrReasonInput.value = '';
   els.scrReasonCount.textContent = '0/120';
   renderScreeningModal();
   els.screeningModal.classList.remove('hidden');
+  els.screeningModal.querySelector('.modal-card')?.scrollTo(0, 0);
+  syncBodyModalLock();
 }
 
 function closeScreeningModal() {
   screeningFilmId = null;
-  armedAction = null;
   els.screeningModal.classList.add('hidden');
+  syncBodyModalLock();
 }
 
 function renderScreeningModal() {
@@ -1025,7 +1040,7 @@ function renderScreeningModal() {
   if (cut) {
     els.scrAlivePanel.classList.add('hidden');
     els.scrOutPanel.classList.remove('hidden');
-    const rec = cut.top5[0];
+    const rec = cut.top5?.[0] || { cutVotes: 1, saveShields: 0, netScore: 1 };
     const total = Math.max(1, rec.cutVotes + rec.saveShields);
     const cutPct = Math.round((rec.cutVotes / total) * 100);
     const savePct = 100 - cutPct;
@@ -1050,20 +1065,11 @@ function renderScreeningModal() {
     const cutThis = state.todayCut === film.id;
     const hasSave = Boolean(state.todaySave);
     const hasCut = Boolean(state.todayCut);
+    const canSaveThis = !state.championId && !hasSave && !cutThis;
+    const canCutThis = !state.championId && !hasCut && !savedThis;
 
-    if (armedAction && !state.championId) {
-      els.scrReasonBox.classList.remove('hidden');
-      const isSave = armedAction === 'save';
-      els.scrReasonLabel.textContent = isSave
-        ? '🛡️ Defense Note (optional — why must this film survive?)'
-        : '✂️ Cut Note (optional — why does it hit the Cutting Room Floor?)';
-      els.scrReasonInput.placeholder = isSave
-        ? 'e.g. Pure cinema perfection — guarding this until the Grand Finale...'
-        : 'e.g. Beat a much stronger film that year...';
-      els.scrReasonField.classList.toggle('is-save-mode', isSave);
-    } else {
-      els.scrReasonBox.classList.add('hidden');
-    }
+    // Show optional Critic Note inline (never auto-focused) whenever at least 1 vote action is available
+    els.scrReasonBox.classList.toggle('hidden', !canSaveThis && !canCutThis);
 
     if (state.championId) {
       els.scrSaveBtn.disabled = true;
@@ -1077,15 +1083,12 @@ function renderScreeningModal() {
     } else if (hasSave) {
       els.scrSaveBtn.disabled = true;
       els.scrSaveBtn.textContent = 'Daily Shield Used';
-    } else if (armedAction === 'save') {
-      els.scrSaveBtn.disabled = false;
-      els.scrSaveBtn.textContent = '🛡️ Seal Save Shield';
     } else {
       els.scrSaveBtn.disabled = false;
       els.scrSaveBtn.textContent = '🛡️ Guard with Save Shield';
     }
 
-    els.scrCutBtn.classList.toggle('is-armed', armedAction === 'cut' && !hasCut);
+    els.scrCutBtn.classList.remove('is-armed');
     if (state.championId) {
       els.scrCutBtn.disabled = true;
       els.scrCutBtn.textContent = 'FINALE COMPLETE';
@@ -1098,9 +1101,6 @@ function renderScreeningModal() {
     } else if (hasCut) {
       els.scrCutBtn.disabled = true;
       els.scrCutBtn.textContent = 'Daily Cut Cast';
-    } else if (armedAction === 'cut') {
-      els.scrCutBtn.disabled = false;
-      els.scrCutBtn.textContent = '✂️ Seal Cut Ballot';
     } else {
       els.scrCutBtn.disabled = false;
       els.scrCutBtn.textContent = '✂️ Send to Cutting Room';
@@ -1113,17 +1113,10 @@ async function handleScreeningAction(stance) {
   if (stance === 'save' && (state.todaySave || state.todayCut === screeningFilmId)) return;
   if (stance === 'cut' && (state.todayCut || state.todaySave === screeningFilmId)) return;
 
-  if (armedAction !== stance) {
-    armedAction = stance;
-    renderScreeningModal();
-    els.scrReasonInput.focus();
-    return;
-  }
-
   const noteText = els.scrReasonInput.value.trim();
   const ok = await submitBallot(stance, screeningFilmId, noteText);
   if (ok) {
-    armedAction = null;
+    els.scrReasonInput.blur();
     els.scrReasonInput.value = '';
     els.scrReasonCount.textContent = '0/120';
     renderScreeningModal();
@@ -1168,11 +1161,16 @@ function openPickerModal(mode) {
   renderPickerList('');
   renderPickerChosen();
   els.pickerModal.classList.remove('hidden');
-  setTimeout(() => els.pickerInput.focus(), 40);
+  els.pickerModal.querySelector('.modal-card')?.scrollTo(0, 0);
+  syncBodyModalLock();
+  if (!isCoarsePointer()) {
+    setTimeout(() => els.pickerInput.focus(), 40);
+  }
 }
 
 function closePickerModal() {
   els.pickerModal.classList.add('hidden');
+  syncBodyModalLock();
 }
 
 function renderPickerChosen() {
@@ -1222,6 +1220,7 @@ function renderPickerList(query) {
     btn.addEventListener('click', () => {
       pickerCandidateId = btn.dataset.ppick;
       renderPickerChosen();
+      els.btnSealPicker.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     });
   });
 }
@@ -1276,10 +1275,13 @@ function openEnvelopeModal(record, prevRoundVotes = null) {
   els.btnEnvContinue.textContent = state.championId ? 'Crown Ultimate Winner 🏆' : `Enter Round ${state.round}`;
 
   els.envelopeModal.classList.remove('hidden');
+  els.envelopeModal.querySelector('.modal-card')?.scrollTo(0, 0);
+  syncBodyModalLock();
 }
 
 function closeEnvelopeModal() {
   els.envelopeModal.classList.add('hidden');
+  syncBodyModalLock();
   if (state.championId) openChampionModal();
 }
 
@@ -1309,11 +1311,14 @@ function openChampionModal() {
   }
 
   els.championModal.classList.remove('hidden');
+  els.championModal.querySelector('.modal-card')?.scrollTo(0, 0);
+  syncBodyModalLock();
   startConfetti();
 }
 
 function closeChampionModal() {
   els.championModal.classList.add('hidden');
+  syncBodyModalLock();
   stopConfetti();
 }
 
@@ -1374,6 +1379,15 @@ async function shareDailyBallot() {
   const cf = state.todayCut ? FILM_BY_ID.get(state.todayCut) : null;
   const url = window.location.origin.startsWith('http://localhost') ? '' : `\n${window.location.origin}`;
   const text = `🎬 THE FINAL REEL · Round ${state.round} (${aliveCount}/98 Best Picture winners left)\n🛡️ My Save Shield: ${sf ? `${sf.title} (${sf.year})` : 'Not picked yet'}\n✂️ My Cut Ballot: ${cf ? `${cf.title} (${cf.year})` : 'Not cast yet'}\n🏆 Which Best Picture deserves to be the Ultimate Winner?${url}`;
+
+  if (isCoarsePointer() && typeof navigator.share === 'function') {
+    try {
+      await navigator.share({ text });
+      return;
+    } catch (err) {
+      if (err && err.name === 'AbortError') return;
+    }
+  }
 
   try {
     await navigator.clipboard.writeText(text);

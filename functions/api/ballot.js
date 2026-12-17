@@ -1,9 +1,10 @@
-import { VALID_FILM_SET, ensureSeasonAndRollover, sha256Hex } from '../../data/server-shared.js';
+import { VALID_FILM_SET, ensureSeasonAndRollover, getTodayUtc, sha256Hex } from '../../data/server-shared.js';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_BALLOTS_PER_IP_PER_ROUND = 25; // CGNAT/Wi-Fi friendly while stopping single-IP bot floods
 
-export async function onRequestPost({ request, env }) {
+export async function onRequestPost(context) {
+  const { request, env } = context;
   if (!env.DB) {
     return Response.json({ error: 'D1 database binding "DB" is not configured yet.' }, { status: 503 });
   }
@@ -98,8 +99,8 @@ export async function onRequestPost({ request, env }) {
     const existing = await env.DB.prepare(
       'SELECT film_id FROM ballots WHERE season_id = ? AND round_num = ? AND voter_hash = ? AND stance = ?'
     )
-      .bind(season.id, season.current_round, voterHash, stance)
-      .first();
+    .bind(season.id, season.current_round, voterHash, stance)
+    .first();
 
     return Response.json(
       {
@@ -108,6 +109,18 @@ export async function onRequestPost({ request, env }) {
       },
       { status: 409 }
     );
+  }
+
+  // Purge local edge cache for /api/state so a page reload immediately reflects the newly cast ballot
+  const cache = typeof caches !== 'undefined' && caches.default ? caches.default : null;
+  if (cache) {
+    const url = new URL(request.url);
+    const cacheKey = new Request(`${url.origin}/api/state?utc=${getTodayUtc()}`, { method: 'GET' });
+    if (typeof context.waitUntil === 'function') {
+      context.waitUntil(cache.delete(cacheKey));
+    } else {
+      await cache.delete(cacheKey);
+    }
   }
 
   return Response.json({ ok: true, round: Number(season.current_round) });
