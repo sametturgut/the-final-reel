@@ -46,28 +46,6 @@ At midnight UTC, the surviving film with the highest **`Cuts − Shields`** net 
 ├── manifest.webmanifest        # Web app manifest & dark theme color
 └── robots.txt                  # Crawler permissions
 ```
-
----
-
-## 🚀 Deploy Free on Cloudflare Pages + D1 ($0/month)
-
-1. **Create a D1 Database:** In Cloudflare Dashboard → **Storage & Databases → D1 SQL Database**, create `the-final-reel-db`, open **Console**, and run [`deploy/schema.sql`](./deploy/schema.sql).
-2. **Connect to Cloudflare Pages:** Go to **Workers & Pages → Create → Pages → Connect to Git**, select this repository, keep Build Command empty, set Output Directory to `/`, and deploy.
-3. **Add Bindings & Secret:** Under your Pages project → **Settings**:
-   - **Bindings → Add → D1 Database:** Variable name `DB` → `the-final-reel-db`
-   - **Variables and Secrets → Add:** Encrypted secret `BALLOT_SALT` (any random string)
-4. **Retry Deployment:** Trigger one redeploy — your live global multiplayer game is online with automatic `00:00 UTC` daily cuts.
-
----
-
-## 💻 Local Preview (Windows, Zero Dependencies)
-
-```powershell
-powershell -ExecutionPolicy Bypass -File .\serve.ps1
-```
-
-Then visit `http://localhost:8787`.
-
 ---
 
 ## 📄 Disclaimer & License
